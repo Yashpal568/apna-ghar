@@ -79,9 +79,11 @@ describe('EntitlementsService', () => {
     const effective = await service.resolveEffectivePlan('user_disabled_plan');
     expect(effective.id).toBe('builder-portfolio');
     expect(effective.status).toBe('disabled');
+    expect(effective.features.zeroBrokerage).toBe(false);
     expect(effective.features.maxActiveListings).toBe(0);
     expect(effective.features.instantMessaging).toBe(false);
     expect(effective.features.visitScheduling).toBe(false);
+    expect(effective.features.verifiedBadge).toBe(false);
   });
 
   it('fails closed when assigned plan ID does not exist in admin_plans', async () => {
@@ -141,6 +143,7 @@ describe('EntitlementsService', () => {
 
       const effective = await service.resolveEffectivePlan('user_corrupt');
       expect(effective.status).toBe('disabled');
+      expect(effective.features.zeroBrokerage).toBe(false);
       expect(effective.features.maxActiveListings).toBe(0);
       expect(effective.features.instantMessaging).toBe(false);
       expect(effective.features.visitScheduling).toBe(false);
@@ -223,9 +226,11 @@ describe('EntitlementsService', () => {
 
     const effective = await service.resolveEffectivePlan('user_1');
     expect(effective.status).toBe('disabled');
+    expect(effective.features.zeroBrokerage).toBe(false);
     expect(effective.features.maxActiveListings).toBe(0);
     expect(effective.features.instantMessaging).toBe(false);
     expect(effective.features.visitScheduling).toBe(false);
+    expect(effective.features.verifiedBadge).toBe(false);
   });
 
   it('uses conservative safe fallback when admin_plans is unseeded (never unlimited)', async () => {

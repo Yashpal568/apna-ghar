@@ -52,7 +52,7 @@ export const SAFE_FALLBACK_FREE_PLAN: EffectivePlanSnapshot = {
  * database values. Never grants privileges or unlimited quota.
  */
 export const DISABLED_PLAN_FEATURES: EffectivePlanFeatures = {
-  zeroBrokerage: true,
+  zeroBrokerage: false,
   instantMessaging: false,
   visitScheduling: false,
   verifiedBadge: false,

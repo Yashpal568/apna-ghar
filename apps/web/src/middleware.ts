@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
+import { getResolvedApiBase } from "./app/utils/api";
 
 const isProtectedRoute = createRouteMatcher([
   "/my-listings(.*)",
@@ -12,7 +13,7 @@ const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
 
 const clerkHandler = clerkMiddleware(async (auth, request) => {
   if (isProtectedRoute(request)) {
-    const { userId } = await auth();
+    const { userId, getToken } = await auth();
     if (!userId) {
       const signInUrl = new URL("/sign-in", request.url);
       const target = request.nextUrl.pathname + request.nextUrl.search;
@@ -23,19 +24,32 @@ const clerkHandler = clerkMiddleware(async (auth, request) => {
     }
 
     if (isAdminRoute(request)) {
-      const configuredAdmins = (process.env.ADMIN_CLERK_USER_IDS || "")
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean);
-      const defaultAdmins = [
-        "user_3M0Lx42jLgKmbAPvo6kJiLZgccC",
-        "user_3LSfCyLdR69L1O1ovcKkenvdrMK",
-        "user_3LHtWTA9Vf1Il8C98rCZOut7xiu",
-        "user_3LSgkWc0aC8JqvhF9CfR2AYdqCK",
-        "user_3M5biusuFzowIqINqQbezS6Jd8C",
-      ];
-      const adminIds = Array.from(new Set([...configuredAdmins, ...defaultAdmins]));
-      if (!adminIds.includes(userId)) {
+      // Delegate admin authorization to the backend AdminAuthGuard so env-var allowlists,
+      // DB-role admins, and suspended-account rejection stay 100% consistent and authoritative.
+      // Fail closed (403) on missing token, backend errors, or timeouts.
+      let isAllowedAdmin = false;
+      try {
+        const token = await getToken();
+        if (token) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 5_000);
+          try {
+            const verifyRes = await fetch(`${getResolvedApiBase()}/admin/overview`, {
+              method: "GET",
+              headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            isAllowedAdmin = verifyRes.ok;
+          } finally {
+            clearTimeout(timeout);
+          }
+        }
+      } catch {
+        isAllowedAdmin = false;
+      }
+
+      if (!isAllowedAdmin) {
         const forbiddenResponse = NextResponse.json(
           { error: "You do not have permission to access the Apna Ghar admin workspace." },
           { status: 403 },
