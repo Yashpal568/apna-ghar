@@ -1,18 +1,112 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { FilterQuery, Model } from 'mongoose';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, FilterQuery, Model } from 'mongoose';
 import { UserProfile, UserProfileDocument } from '../users/schemas/user-profile.schema';
 import { Property, PropertyDocument } from '../properties/schemas/property.schema';
 import { PropertyReport, PropertyReportDocument } from '../properties/schemas/property-report.schema';
 import { PropertyCategory, PropertyCategoryDocument } from '../categories/schemas/property-category.schema';
+import { PlatformSettings, PlatformSettingsDocument } from './schemas/platform-settings.schema';
+import { AdminPlan, AdminPlanDocument } from './schemas/admin-plan.schema';
 import { AdminAuditService } from './admin-audit.service';
 import {
   ListAdminPropertiesQueryDto,
   ListUsersQueryDto,
   ModeratePropertyStatusDto,
+  PlanUpdatesDto,
   UpdateCategoryDto,
+  UpdatePlanRequestDto,
+  UpdatePlatformSettingsDto,
   UpdateUserStatusDto,
 } from './dto/admin.dto';
+
+const DEFAULT_SETTINGS = {
+  key: 'default',
+  immediatePublishing: true,
+  strictZeroBrokerage: true,
+  privateAttachmentsEnforced: true,
+  rateLimitEnabled: true,
+  autoAuditLogging: true,
+  maintenanceMode: false,
+  maxPhotosPerListing: 15,
+  maxInquiryPerDay: 50,
+};
+
+const DEFAULT_PLANS = [
+  {
+    planId: 'free-community',
+    name: 'Community Free Tier',
+    tagline: '100% Free Forever',
+    priceAmount: 0,
+    billingCycle: 'forever',
+    status: 'active' as const,
+    launchAvailability: 'everywhere',
+    entitlements: [
+      'Unlimited Search & Browse',
+      'Direct Owner Chat & Phone',
+      'Saved Homes Shortlisting',
+      'Post Free Verified Listings',
+      'P2P Visit Request Scheduling',
+      '0% Brokerage & Zero Platform Markups',
+    ],
+    features: {
+      zeroBrokerage: true,
+      instantMessaging: true,
+      visitScheduling: true,
+      verifiedBadge: true,
+      maxActiveListings: 10,
+    },
+    sortOrder: 0,
+  },
+  {
+    planId: 'verified-boost',
+    name: 'Owner Direct Boost',
+    tagline: 'Featured Placement for Verified Owners',
+    priceAmount: 0,
+    billingCycle: 'launch_free',
+    status: 'launch_included' as const,
+    launchAvailability: 'selected_cities',
+    entitlements: [
+      'Top-of-Search Category Highlighting',
+      'Priority Verification Review',
+      'Automated Visit Reminders',
+      'Detailed Buyer Inquiry Insights',
+      'Zero Commission Guarantee',
+    ],
+    features: {
+      zeroBrokerage: true,
+      instantMessaging: true,
+      visitScheduling: true,
+      verifiedBadge: true,
+      maxActiveListings: 25,
+    },
+    sortOrder: 1,
+  },
+  {
+    planId: 'builder-portfolio',
+    name: 'Developer & Builder Portfolio',
+    tagline: 'Multi-Unit Direct Inventory Showcase',
+    priceAmount: 0,
+    billingCycle: 'launch_partner',
+    status: 'launch_included' as const,
+    launchAvailability: 'pan_india',
+    entitlements: [
+      'Dedicated Builder Showcase Page',
+      'Floorplan & Video Tour Embeds',
+      'Direct Sales Team Routing',
+      'Bulk CSV Inventory Sync',
+      'Zero Brokerage Guarantee',
+    ],
+    features: {
+      zeroBrokerage: true,
+      instantMessaging: true,
+      visitScheduling: true,
+      verifiedBadge: true,
+      maxActiveListings: 100,
+    },
+    sortOrder: 2,
+  },
+];
 
 @Injectable()
 export class AdminService {
@@ -22,6 +116,10 @@ export class AdminService {
     @InjectModel(PropertyReport.name) private readonly reports: Model<PropertyReportDocument>,
     @InjectModel(PropertyCategory.name) private readonly categories: Model<PropertyCategoryDocument>,
     private readonly audit: AdminAuditService,
+    @InjectModel(PlatformSettings.name) private readonly settingsModel: Model<PlatformSettingsDocument>,
+    @InjectModel(AdminPlan.name) private readonly plansModel: Model<AdminPlanDocument>,
+    @Optional() @InjectConnection() private readonly connection?: Connection,
+    @Optional() private readonly config?: ConfigService,
   ) {}
 
   async getOverviewMetrics() {
@@ -244,6 +342,252 @@ export class AdminService {
     });
 
     return { success: true, category: category.toObject() };
+  }
+
+  async getSettings() {
+    const existing = await this.settingsModel
+      .findOne({ key: 'default' })
+      .select('-__v -_id')
+      .lean<PlatformSettings>()
+      .exec();
+
+    const settings: PlatformSettings = existing ?? (await this.settingsModel.create(DEFAULT_SETTINGS)).toObject();
+
+    const envAdmins = (this.config?.get<string>('ADMIN_CLERK_USER_IDS') || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const dbAdminCount = await this.users.countDocuments({ role: 'ADMIN' }).exec();
+    const allowedAdminsCount = Math.max(envAdmins.length, dbAdminCount);
+
+    const hasClerkSecret = Boolean(this.config?.get<string>('CLERK_SECRET_KEY'));
+    const hasCloudinary = Boolean(
+      this.config?.get<string>('CLOUDINARY_CLOUD_NAME') &&
+        this.config?.get<string>('CLOUDINARY_API_KEY') &&
+        this.config?.get<string>('CLOUDINARY_API_SECRET'),
+    );
+    const dbConnected = this.connection ? this.connection.readyState === 1 : true;
+
+    return {
+      success: true,
+      settings: {
+        immediatePublishing: settings.immediatePublishing,
+        strictZeroBrokerage: settings.strictZeroBrokerage,
+        privateAttachmentsEnforced: settings.privateAttachmentsEnforced,
+        rateLimitEnabled: settings.rateLimitEnabled,
+        autoAuditLogging: settings.autoAuditLogging,
+        maintenanceMode: settings.maintenanceMode,
+        allowedAdminsCount,
+        maxPhotosPerListing: settings.maxPhotosPerListing,
+        maxInquiryPerDay: settings.maxInquiryPerDay,
+        updatedAt: settings.updatedAt ? new Date(settings.updatedAt).toISOString() : new Date().toISOString(),
+      },
+      systemStatus: {
+        database: dbConnected ? 'connected' : 'disconnected',
+        apiBackend: 'healthy',
+        environment: this.config?.get<string>('NODE_ENV') || process.env.NODE_ENV || 'production',
+        clerkAuth: hasClerkSecret ? 'configured' : 'missing',
+        mediaStorage: hasCloudinary ? 'configured' : 'missing',
+        timestamp: new Date().toISOString(),
+      },
+    };
+  }
+
+  async updateSettings(adminUserId: string, input: UpdatePlatformSettingsDto) {
+    const allowedUpdates: Record<string, boolean | number | string> = {};
+    if (input.immediatePublishing !== undefined) allowedUpdates.immediatePublishing = input.immediatePublishing;
+    if (input.strictZeroBrokerage !== undefined) allowedUpdates.strictZeroBrokerage = input.strictZeroBrokerage;
+    if (input.privateAttachmentsEnforced !== undefined) {
+      allowedUpdates.privateAttachmentsEnforced = input.privateAttachmentsEnforced;
+    }
+    if (input.rateLimitEnabled !== undefined) allowedUpdates.rateLimitEnabled = input.rateLimitEnabled;
+    if (input.autoAuditLogging !== undefined) allowedUpdates.autoAuditLogging = input.autoAuditLogging;
+    if (input.maintenanceMode !== undefined) allowedUpdates.maintenanceMode = input.maintenanceMode;
+    if (input.maxPhotosPerListing !== undefined) allowedUpdates.maxPhotosPerListing = input.maxPhotosPerListing;
+    if (input.maxInquiryPerDay !== undefined) allowedUpdates.maxInquiryPerDay = input.maxInquiryPerDay;
+
+    if (Object.keys(allowedUpdates).length === 0) {
+      throw new BadRequestException('No valid settings fields provided for update.');
+    }
+
+    const previous = await this.settingsModel
+      .findOne({ key: 'default' })
+      .select('-__v -_id')
+      .lean()
+      .exec();
+
+    const updated = await this.settingsModel
+      .findOneAndUpdate(
+        { key: 'default' },
+        {
+          $set: { ...allowedUpdates, updatedBy: adminUserId },
+          $setOnInsert: { key: 'default' },
+        },
+        { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+      )
+      .select('-__v -_id')
+      .lean()
+      .exec();
+
+    await this.audit.recordLog(
+      adminUserId,
+      'settings_update',
+      'settings',
+      'default',
+      input.reason || 'Updated platform settings',
+      {
+        previous: previous
+          ? Object.fromEntries(Object.keys(allowedUpdates).map((k) => [k, (previous as Record<string, unknown>)[k]]))
+          : null,
+        next: allowedUpdates,
+      },
+    );
+
+    return {
+      success: true,
+      message: 'System settings updated successfully.',
+      settings: {
+        immediatePublishing: updated?.immediatePublishing ?? DEFAULT_SETTINGS.immediatePublishing,
+        strictZeroBrokerage: updated?.strictZeroBrokerage ?? DEFAULT_SETTINGS.strictZeroBrokerage,
+        privateAttachmentsEnforced:
+          updated?.privateAttachmentsEnforced ?? DEFAULT_SETTINGS.privateAttachmentsEnforced,
+        rateLimitEnabled: updated?.rateLimitEnabled ?? DEFAULT_SETTINGS.rateLimitEnabled,
+        autoAuditLogging: updated?.autoAuditLogging ?? DEFAULT_SETTINGS.autoAuditLogging,
+        maintenanceMode: updated?.maintenanceMode ?? DEFAULT_SETTINGS.maintenanceMode,
+        maxPhotosPerListing: updated?.maxPhotosPerListing ?? DEFAULT_SETTINGS.maxPhotosPerListing,
+        maxInquiryPerDay: updated?.maxInquiryPerDay ?? DEFAULT_SETTINGS.maxInquiryPerDay,
+        updatedAt: updated?.updatedAt ? new Date(updated.updatedAt).toISOString() : new Date().toISOString(),
+      },
+    };
+  }
+
+  private async ensureDefaultPlans() {
+    const existingCount = await this.plansModel.countDocuments().exec();
+    if (existingCount > 0) return;
+    await Promise.all(
+      DEFAULT_PLANS.map((plan) =>
+        this.plansModel.updateOne(
+          { planId: plan.planId },
+          { $setOnInsert: plan },
+          { upsert: true },
+        ),
+      ),
+    );
+  }
+
+  private serializePlan(plan: AdminPlan) {
+    return {
+      id: plan.planId,
+      name: plan.name,
+      tagline: plan.tagline,
+      priceAmount: plan.priceAmount,
+      billingCycle: plan.billingCycle,
+      status: plan.status,
+      launchAvailability: plan.launchAvailability,
+      entitlements: plan.entitlements,
+      features: plan.features,
+      sortOrder: plan.sortOrder,
+      updatedAt: plan.updatedAt ? new Date(plan.updatedAt).toISOString() : undefined,
+    };
+  }
+
+  async listPlans() {
+    await this.ensureDefaultPlans();
+    const items = await this.plansModel
+      .find()
+      .sort({ sortOrder: 1, planId: 1 })
+      .select('-__v')
+      .lean()
+      .exec();
+
+    return {
+      success: true,
+      plans: items.map((plan) => this.serializePlan(plan)),
+      monetizationPolicy: {
+        commissionFee: 0,
+        zeroBrokerageGuarantee: true,
+        instantAccessForAll: true,
+        effectiveDate: '2026-01-01',
+      },
+    };
+  }
+
+  async updatePlan(adminUserId: string, input: UpdatePlanRequestDto) {
+    await this.ensureDefaultPlans();
+    const planId = input.planId.trim().toLowerCase();
+    const plan = await this.plansModel.findOne({ planId }).exec();
+    if (!plan) throw new NotFoundException('Plan not found.');
+
+    const updates: PlanUpdatesDto = input.updates || {};
+    const changed: Record<string, unknown> = {};
+    const previous: Record<string, unknown> = {};
+
+    if (updates.name !== undefined) {
+      previous.name = plan.name;
+      plan.name = updates.name;
+      changed.name = updates.name;
+    }
+    if (updates.tagline !== undefined) {
+      previous.tagline = plan.tagline;
+      plan.tagline = updates.tagline;
+      changed.tagline = updates.tagline;
+    }
+    if (updates.status !== undefined) {
+      previous.status = plan.status;
+      plan.status = updates.status;
+      changed.status = updates.status;
+    }
+    if (updates.launchAvailability !== undefined) {
+      previous.launchAvailability = plan.launchAvailability;
+      plan.launchAvailability = updates.launchAvailability;
+      changed.launchAvailability = updates.launchAvailability;
+    }
+    if (updates.entitlements !== undefined) {
+      previous.entitlements = plan.entitlements;
+      plan.entitlements = updates.entitlements;
+      changed.entitlements = updates.entitlements;
+    }
+    if (updates.features !== undefined) {
+      previous.features = plan.features;
+      plan.features = {
+        zeroBrokerage: updates.features.zeroBrokerage ?? plan.features.zeroBrokerage,
+        instantMessaging: updates.features.instantMessaging ?? plan.features.instantMessaging,
+        visitScheduling: updates.features.visitScheduling ?? plan.features.visitScheduling,
+        verifiedBadge: updates.features.verifiedBadge ?? plan.features.verifiedBadge,
+        maxActiveListings: updates.features.maxActiveListings ?? plan.features.maxActiveListings,
+      };
+      changed.features = plan.features;
+    }
+
+    if (Object.keys(changed).length === 0) {
+      throw new BadRequestException('No valid plan fields provided for update.');
+    }
+
+    plan.updatedBy = adminUserId;
+    await plan.save();
+
+    await this.audit.recordLog(
+      adminUserId,
+      'plan_update',
+      'plan',
+      planId,
+      input.reason || `Updated plan ${planId}`,
+      { previous, next: changed },
+    );
+
+    const allPlans = await this.plansModel
+      .find()
+      .sort({ sortOrder: 1, planId: 1 })
+      .select('-__v')
+      .lean()
+      .exec();
+
+    return {
+      success: true,
+      message: 'Monetization plan updated successfully.',
+      plan: this.serializePlan(plan.toObject()),
+      plans: allPlans.map((item) => this.serializePlan(item)),
+    };
   }
 
   private escapeRegex(value: string) {

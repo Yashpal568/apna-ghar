@@ -130,7 +130,7 @@ export default function AdminSettingsPage() {
             <div className="shadcn-admin-health-card-val">
               {systemStatus?.database === "connected" ? "Healthy (Replica Set)" : systemStatus?.database || "Checking…"}
             </div>
-            <small>Primary cluster: cluster0.uakl7si.mongodb.net</small>
+            <small>Primary MongoDB connection</small>
           </div>
 
           <div className="shadcn-admin-health-card">
@@ -141,7 +141,7 @@ export default function AdminSettingsPage() {
             <div className="shadcn-admin-health-card-val">
               {systemStatus?.apiBackend === "healthy" ? "HTTP 200 Ready" : systemStatus?.apiBackend || "Checking…"}
             </div>
-            <small>{systemStatus?.backendUrl || "https://apna-ghar-api-w0dk.onrender.com"}</small>
+            <small>{systemStatus?.environment ? `Environment: ${systemStatus.environment}` : "Upstream API health"}</small>
           </div>
 
           <div className="shadcn-admin-health-card">
@@ -149,8 +149,10 @@ export default function AdminSettingsPage() {
               <span className="shadcn-admin-pulse-dot is-purple" />
               <strong>Clerk Authentication</strong>
             </div>
-            <div className="shadcn-admin-health-card-val">Active (Enforced)</div>
-            <small>Dev Instance: flexible-bison-5494</small>
+            <div className="shadcn-admin-health-card-val">
+              {systemStatus?.clerkAuth === "configured" ? "Configured" : systemStatus?.clerkAuth === "missing" ? "Missing Secret" : "Checking…"}
+            </div>
+            <small>Server-side JWT verification</small>
           </div>
 
           <div className="shadcn-admin-health-card">
@@ -158,8 +160,10 @@ export default function AdminSettingsPage() {
               <span className="shadcn-admin-pulse-dot is-amber" />
               <strong>Cloudinary Storage</strong>
             </div>
-            <div className="shadcn-admin-health-card-val">Active Cloud</div>
-            <small>Cloud name: vub5bfcq</small>
+            <div className="shadcn-admin-health-card-val">
+              {systemStatus?.mediaStorage === "configured" ? "Configured" : systemStatus?.mediaStorage === "missing" ? "Missing Credentials" : "Checking…"}
+            </div>
+            <small>Signed media upload integration</small>
           </div>
         </div>
       </div>

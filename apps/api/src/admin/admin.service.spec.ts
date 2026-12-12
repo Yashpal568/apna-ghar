@@ -21,9 +21,23 @@ describe('AdminService', () => {
     find: jest.Mock;
     findOne: jest.Mock;
   };
+  let settingsModel: {
+    findOne: jest.Mock;
+    create: jest.Mock;
+    findOneAndUpdate: jest.Mock;
+  };
+  let plansModel: {
+    countDocuments: jest.Mock;
+    updateOne: jest.Mock;
+    find: jest.Mock;
+    findOne: jest.Mock;
+  };
   let auditService: {
     recordLog: jest.Mock;
     listLogs: jest.Mock;
+  };
+  let configService: {
+    get: jest.Mock;
   };
 
   const adminId = 'clerk_admin_1';
@@ -50,9 +64,31 @@ describe('AdminService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
     };
+    settingsModel = {
+      findOne: jest.fn(),
+      create: jest.fn(),
+      findOneAndUpdate: jest.fn(),
+    };
+    plansModel = {
+      countDocuments: jest.fn(),
+      updateOne: jest.fn().mockResolvedValue({ acknowledged: true }),
+      find: jest.fn(),
+      findOne: jest.fn(),
+    };
     auditService = {
       recordLog: jest.fn().mockResolvedValue({ _id: 'log_1' }),
       listLogs: jest.fn().mockResolvedValue({ items: [], pagination: { total: 0 } }),
+    };
+    configService = {
+      get: jest.fn((key: string) => {
+        if (key === 'CLERK_SECRET_KEY') return 'sk_test_dummy';
+        if (key === 'CLOUDINARY_CLOUD_NAME') return 'cloud';
+        if (key === 'CLOUDINARY_API_KEY') return 'key';
+        if (key === 'CLOUDINARY_API_SECRET') return 'secret';
+        if (key === 'ADMIN_CLERK_USER_IDS') return 'clerk_admin_1';
+        if (key === 'NODE_ENV') return 'test';
+        return '';
+      }),
     };
 
     service = new AdminService(
@@ -61,6 +97,10 @@ describe('AdminService', () => {
       reportModel as never,
       categoryModel as never,
       auditService as never,
+      settingsModel as never,
+      plansModel as never,
+      { readyState: 1 } as never,
+      configService as never,
     );
   });
 
@@ -217,6 +257,183 @@ describe('AdminService', () => {
         expect.any(String),
         { previousActive: true, nextActive: false },
       );
+    });
+  });
+
+  describe('Platform Settings', () => {
+    it('returns DB-backed settings and live status indicators without exposing secrets', async () => {
+      const savedDoc = {
+        key: 'default',
+        immediatePublishing: true,
+        strictZeroBrokerage: true,
+        privateAttachmentsEnforced: true,
+        rateLimitEnabled: true,
+        autoAuditLogging: true,
+        maintenanceMode: false,
+        maxPhotosPerListing: 12,
+        maxInquiryPerDay: 40,
+        updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+      };
+      settingsModel.findOne.mockReturnValue({
+        select: () => ({ lean: () => ({ exec: async () => savedDoc }) }),
+      });
+
+      const result = await service.getSettings();
+      expect(result.success).toBe(true);
+      expect(result.settings.maxPhotosPerListing).toBe(12);
+      expect(result.systemStatus.database).toBe('connected');
+      expect(result.systemStatus.clerkAuth).toBe('configured');
+      expect(result.systemStatus.mediaStorage).toBe('configured');
+      expect(JSON.stringify(result)).not.toContain('sk_test_dummy');
+      expect(JSON.stringify(result)).not.toContain('secret');
+    });
+
+    it('persists settings updates and records an immutable audit log', async () => {
+      settingsModel.findOne.mockReturnValue({
+        select: () => ({
+          lean: () => ({
+            exec: async () => ({ maxPhotosPerListing: 15, maintenanceMode: false }),
+          }),
+        }),
+      });
+      settingsModel.findOneAndUpdate.mockReturnValue({
+        select: () => ({
+          lean: () => ({
+            exec: async () => ({
+              immediatePublishing: true,
+              strictZeroBrokerage: true,
+              privateAttachmentsEnforced: true,
+              rateLimitEnabled: true,
+              autoAuditLogging: true,
+              maintenanceMode: true,
+              maxPhotosPerListing: 10,
+              maxInquiryPerDay: 50,
+              updatedAt: new Date('2026-12-02T00:00:00.000Z'),
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.updateSettings(adminId, {
+        maintenanceMode: true,
+        maxPhotosPerListing: 10,
+        reason: 'Scheduled maintenance window',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.settings.maintenanceMode).toBe(true);
+      expect(settingsModel.findOneAndUpdate).toHaveBeenCalled();
+      expect(auditService.recordLog).toHaveBeenCalledWith(
+        adminId,
+        'settings_update',
+        'settings',
+        'default',
+        'Scheduled maintenance window',
+        expect.objectContaining({
+          next: { maintenanceMode: true, maxPhotosPerListing: 10 },
+        }),
+      );
+    });
+
+    it('rejects empty settings update payload', async () => {
+      await expect(service.updateSettings(adminId, {})).rejects.toBeInstanceOf(BadRequestException);
+      expect(auditService.recordLog).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Monetization Plans', () => {
+    it('seeds default plans when empty and returns serialized list', async () => {
+      plansModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
+      plansModel.find.mockReturnValue({
+        sort: () => ({
+          select: () => ({
+            lean: () => ({
+              exec: async () => [
+                {
+                  planId: 'free-community',
+                  name: 'Community Free Tier',
+                  tagline: '100% Free Forever',
+                  priceAmount: 0,
+                  billingCycle: 'forever',
+                  status: 'active',
+                  launchAvailability: 'everywhere',
+                  entitlements: ['Zero Brokerage'],
+                  features: {
+                    zeroBrokerage: true,
+                    instantMessaging: true,
+                    visitScheduling: true,
+                    verifiedBadge: true,
+                    maxActiveListings: 10,
+                  },
+                  sortOrder: 0,
+                },
+              ],
+            }),
+          }),
+        }),
+      });
+
+      const result = await service.listPlans();
+      expect(plansModel.updateOne).toHaveBeenCalledTimes(3);
+      expect(result.plans).toHaveLength(1);
+      expect(result.plans[0].id).toBe('free-community');
+      expect(result.monetizationPolicy.commissionFee).toBe(0);
+    });
+
+    it('updates plan status and records plan_update audit log', async () => {
+      const mockPlan = {
+        planId: 'verified-boost',
+        name: 'Owner Direct Boost',
+        tagline: 'Featured',
+        priceAmount: 0,
+        billingCycle: 'launch_free',
+        status: 'launch_included',
+        launchAvailability: 'selected_cities',
+        entitlements: [],
+        features: {
+          zeroBrokerage: true,
+          instantMessaging: true,
+          visitScheduling: true,
+          verifiedBadge: true,
+          maxActiveListings: 25,
+        },
+        sortOrder: 1,
+        save: jest.fn().mockResolvedValue(true),
+        toObject() {
+          return { ...this };
+        },
+      };
+      plansModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(3) });
+      plansModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(mockPlan) });
+      plansModel.find.mockReturnValue({
+        sort: () => ({ select: () => ({ lean: () => ({ exec: async () => [mockPlan] }) }) }),
+      });
+
+      const result = await service.updatePlan(adminId, {
+        planId: 'verified-boost',
+        updates: { status: 'active' },
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockPlan.status).toBe('active');
+      expect(mockPlan.save).toHaveBeenCalled();
+      expect(auditService.recordLog).toHaveBeenCalledWith(
+        adminId,
+        'plan_update',
+        'plan',
+        'verified-boost',
+        'Updated plan verified-boost',
+        { previous: { status: 'launch_included' }, next: { status: 'active' } },
+      );
+    });
+
+    it('throws NotFoundException when updating a nonexistent plan', async () => {
+      plansModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(3) });
+      plansModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+
+      await expect(
+        service.updatePlan(adminId, { planId: 'does-not-exist', updates: { status: 'active' } }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

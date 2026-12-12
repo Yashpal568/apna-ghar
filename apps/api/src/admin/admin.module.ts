@@ -7,6 +7,8 @@ import { Property, PropertySchema } from '../properties/schemas/property.schema'
 import { PropertyReport, PropertyReportSchema } from '../properties/schemas/property-report.schema';
 import { PropertyCategory, PropertyCategorySchema } from '../categories/schemas/property-category.schema';
 import { AuditLog, AuditLogSchema } from './schemas/audit-log.schema';
+import { PlatformSettings, PlatformSettingsSchema } from './schemas/platform-settings.schema';
+import { AdminPlan, AdminPlanSchema } from './schemas/admin-plan.schema';
 import { AdminService } from './admin.service';
 import { AdminAuditService } from './admin-audit.service';
 import { AdminController } from './admin.controller';
@@ -18,6 +20,8 @@ import { AdminAuthGuard } from '../properties/admin-auth.guard';
     UsersModule,
     MongooseModule.forFeature([
       { name: AuditLog.name, schema: AuditLogSchema },
+      { name: PlatformSettings.name, schema: PlatformSettingsSchema },
+      { name: AdminPlan.name, schema: AdminPlanSchema },
       { name: UserProfile.name, schema: UserProfileSchema },
       { name: Property.name, schema: PropertySchema },
       { name: PropertyReport.name, schema: PropertyReportSchema },

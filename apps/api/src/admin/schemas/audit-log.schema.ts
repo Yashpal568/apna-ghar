@@ -13,9 +13,11 @@ export type AuditActionType =
   | 'report_resolve'
   | 'report_dismiss'
   | 'category_update'
-  | 'category_toggle';
+  | 'category_toggle'
+  | 'settings_update'
+  | 'plan_update';
 
-export type AuditTargetType = 'user' | 'property' | 'report' | 'category';
+export type AuditTargetType = 'user' | 'property' | 'report' | 'category' | 'settings' | 'plan';
 
 @Schema({ timestamps: { createdAt: true, updatedAt: false }, collection: 'audit_logs' })
 export class AuditLog {
@@ -35,12 +37,14 @@ export class AuditLog {
       'report_dismiss',
       'category_update',
       'category_toggle',
+      'settings_update',
+      'plan_update',
     ],
     index: true,
   })
   action!: AuditActionType;
 
-  @Prop({ required: true, enum: ['user', 'property', 'report', 'category'], index: true })
+  @Prop({ required: true, enum: ['user', 'property', 'report', 'category', 'settings', 'plan'], index: true })
   targetType!: AuditTargetType;
 
   @Prop({ required: true, trim: true, index: true })

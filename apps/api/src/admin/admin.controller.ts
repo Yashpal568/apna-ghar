@@ -18,8 +18,11 @@ import {
   ListAuditLogsQueryDto,
   ListUsersQueryDto,
   ModeratePropertyStatusDto,
+  PlanUpdatesDto,
   ToggleCategoryDto,
   UpdateCategoryDto,
+  UpdatePlanRequestDto,
+  UpdatePlatformSettingsDto,
   UpdateUserStatusDto,
 } from './dto/admin.dto';
 
@@ -108,5 +111,44 @@ export class AdminController {
   @Get('audit-logs')
   listAuditLogs(@Query() query: ListAuditLogsQueryDto) {
     return this.auditService.listLogs(query);
+  }
+
+  @Get('settings')
+  getSettings() {
+    return this.adminService.getSettings();
+  }
+
+  @Patch('settings')
+  patchSettings(@Req() request: AuthenticatedRequest, @Body() body: UpdatePlatformSettingsDto) {
+    return this.adminService.updateSettings(this.getAdminId(request), body);
+  }
+
+  @Post('settings')
+  postSettings(@Req() request: AuthenticatedRequest, @Body() body: UpdatePlatformSettingsDto) {
+    return this.adminService.updateSettings(this.getAdminId(request), body);
+  }
+
+  @Get('plans')
+  listPlans() {
+    return this.adminService.listPlans();
+  }
+
+  @Patch('plans')
+  patchPlan(@Req() request: AuthenticatedRequest, @Body() body: UpdatePlanRequestDto) {
+    return this.adminService.updatePlan(this.getAdminId(request), body);
+  }
+
+  @Post('plans')
+  postPlan(@Req() request: AuthenticatedRequest, @Body() body: UpdatePlanRequestDto) {
+    return this.adminService.updatePlan(this.getAdminId(request), body);
+  }
+
+  @Patch('plans/:planId')
+  patchPlanById(
+    @Req() request: AuthenticatedRequest,
+    @Param('planId') planId: string,
+    @Body() updates: PlanUpdatesDto,
+  ) {
+    return this.adminService.updatePlan(this.getAdminId(request), { planId, updates });
   }
 }
