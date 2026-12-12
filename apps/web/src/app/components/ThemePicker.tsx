@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-const themes = [
+export const THEME_OPTIONS = [
   { id: "light", label: "Light", swatch: "#F3F4F6" },
   { id: "midnight", label: "Midnight", swatch: "#0B1120" },
   { id: "graphite", label: "Graphite", swatch: "#202328" },
@@ -11,37 +11,57 @@ const themes = [
   { id: "system", label: "System default", swatch: "linear-gradient(135deg,#F3F4F6 50%,#0B1120 50%)" },
 ] as const;
 
-type Theme = (typeof themes)[number]["id"];
-const THEME_STORAGE_KEY = "apna-ghar-theme";
+export type ThemePreference = (typeof THEME_OPTIONS)[number]["id"];
+export const THEME_STORAGE_KEY = "apna-ghar-theme";
+export const THEME_CHANGE_EVENT = "apna-ghar-theme-change";
 
-function resolveTheme(theme: Theme) {
+export function resolveTheme(theme: ThemePreference): Exclude<ThemePreference, "system"> {
   if (theme !== "system") return theme;
   return typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "midnight"
     : "light";
 }
 
-function isTheme(value: string | null): value is Theme {
-  return themes.some((item) => item.id === value);
+export function isThemePreference(value: string | null): value is ThemePreference {
+  return THEME_OPTIONS.some((item) => item.id === value);
+}
+
+export function applyThemePreference(next: ThemePreference) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  document.documentElement.dataset.theme = resolveTheme(next);
+  window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: next } }));
 }
 
 export default function ThemePicker({ compact = false }: { compact?: boolean }) {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = useState<ThemePreference>("system");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    const initial: Theme = isTheme(saved) ? saved : "system";
-    setTheme(initial);
-    document.documentElement.dataset.theme = resolveTheme(initial);
+    const syncFromStorage = () => {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      const next: ThemePreference = isThemePreference(saved) ? saved : "system";
+      setTheme(next);
+      document.documentElement.dataset.theme = resolveTheme(next);
+    };
+
+    syncFromStorage();
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onSystemChange = () => {
       const current = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (!isTheme(current) || current === "system") {
+      if (!isThemePreference(current) || current === "system") {
         document.documentElement.dataset.theme = resolveTheme("system");
+      }
+    };
+    const onThemeEvent = (event: Event) => {
+      const detailTheme = (event as CustomEvent<{ theme?: string }>)?.detail?.theme ?? null;
+      if (isThemePreference(detailTheme)) {
+        setTheme(detailTheme);
+      } else {
+        syncFromStorage();
       }
     };
     const onPointerDown = (event: PointerEvent) => {
@@ -52,19 +72,22 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
     };
 
     media.addEventListener("change", onSystemChange);
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeEvent);
+    window.addEventListener("storage", syncFromStorage);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
       media.removeEventListener("change", onSystemChange);
+      window.removeEventListener(THEME_CHANGE_EVENT, onThemeEvent);
+      window.removeEventListener("storage", syncFromStorage);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
-  function chooseTheme(next: Theme) {
+  function chooseTheme(next: ThemePreference) {
     setTheme(next);
-    window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    document.documentElement.dataset.theme = resolveTheme(next);
+    applyThemePreference(next);
     setOpen(false);
   }
 
@@ -85,7 +108,7 @@ export default function ThemePicker({ compact = false }: { compact?: boolean }) 
       {open && (
         <div id={menuId} className="theme-menu" role="group" aria-label="Choose a theme">
           <p>Choose your look</p>
-          {themes.map((item) => (
+          {THEME_OPTIONS.map((item) => (
             <button
               type="button"
               key={item.id}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
+import LiveMarketplacePulse from "../components/LiveMarketplacePulse";
 import { getCanonicalUrl, INDEXABLE_ROBOTS } from "../utils/seo";
 
 export const metadata: Metadata = {
@@ -24,10 +25,12 @@ export const metadata: Metadata = {
 };
 
 const services = [
-  { number: "01", icon: "⌂", title: "Buy a property", copy: "Explore available listings, compare locations and prices, and review the details that help you narrow down your options.", href: "/search?transaction=buy", action: "Explore homes" },
-  { number: "02", icon: "↗", title: "Sell or list a property", copy: "Share your property details and photos so people searching for a place can discover your listing.", href: "/list-property", action: "List your property" },
-  { number: "03", icon: "⌑", title: "Rent a home", copy: "Browse homes and apartments for rent, with listing details to help you compare the options available.", href: "/search?transaction=rent", action: "Find rentals" },
-  { number: "04", icon: "♡", title: "Save your shortlist", copy: "Keep properties you’re interested in together so you can return to them as you continue your search.", href: "/saved", action: "View saved homes" },
+  { number: "01", icon: "⌂", title: "Buy a property", copy: "Explore available listings, compare locations and prices, and negotiate directly with owners at 0% brokerage.", href: "/search?transaction=buy", action: "Explore homes" },
+  { number: "02", icon: "↗", title: "Sell or list a property", copy: "Share your property details and photos so buyers and tenants can discover your listing immediately.", href: "/list-property", action: "List your property" },
+  { number: "03", icon: "⌑", title: "Rent a home", copy: "Browse homes and apartments for rent, schedule in-person walkthroughs and message owners directly.", href: "/search?transaction=rent", action: "Find rentals" },
+  { number: "04", icon: "♡", title: "Save your shortlist", copy: "Keep properties you're interested in together and sync your shortlist across all your devices.", href: "/saved", action: "View saved homes" },
+  { number: "05", icon: "📅", title: "Schedule walkthroughs", copy: "Pick a preferred date and time to tour a property and track owner confirmations in real time.", href: "/visits", action: "Manage visits" },
+  { number: "06", icon: "💬", title: "Direct messaging & offers", copy: "Chat privately with owners, submit formal offers and keep your negotiation history in one place.", href: "/messages", action: "Open messages" },
 ];
 
 export default function ServicesPage() {
@@ -39,7 +42,7 @@ export default function ServicesPage() {
           <div className="page-shell">
             <span className="ag-home-section-kicker">PROPERTY, MADE MORE STRAIGHTFORWARD</span>
             <h1>One place to explore.<br /><em>More ways to move.</em></h1>
-            <p>Whether you’re searching for a home, comparing rental options or publishing a property, start with the tools that fit your next step.</p>
+            <p>Whether you&apos;re searching for a home, scheduling a walkthrough or publishing a property, start with the live tools that fit your next step.</p>
             <a className="button button-primary" href="/search">Explore the marketplace ↗</a>
           </div>
         </section>
@@ -47,10 +50,10 @@ export default function ServicesPage() {
           <div className="ag-info-section-title">
             <span className="ag-home-section-kicker">EXPLORE WHAT YOU CAN DO</span>
             <h2>Tools for every step.</h2>
-            <p>Choose a starting point and continue when you’re ready.</p>
+            <p>Choose a starting point and continue when you&apos;re ready.</p>
           </div>
           <div className="ag-services-grid">
-            {services.map(item => (
+            {services.map((item) => (
               <article className="ag-service-card" key={item.number}>
                 <div className="ag-service-top">
                   <span className="ag-service-icon">{item.icon}</span>
@@ -63,11 +66,12 @@ export default function ServicesPage() {
             ))}
           </div>
         </section>
+        <LiveMarketplacePulse showCategories />
         <section className="page-shell ag-info-cta-wrap">
           <div className="page-shell ag-info-cta">
             <div>
               <h2>Ready to take the next step?</h2>
-              <p>Start exploring properties on Apna Ghar.</p>
+              <p>Start exploring live properties on Apna Ghar.</p>
             </div>
             <a className="button button-primary" href="/search">Search properties ↗</a>
           </div>

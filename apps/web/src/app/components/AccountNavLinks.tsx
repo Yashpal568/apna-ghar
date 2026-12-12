@@ -12,8 +12,8 @@ export default function AccountNavLinks({ mobile = false }: { mobile?: boolean }
       <span aria-hidden="true">↪</span> Sign out
     </button>;
     return mobile
-      ? <><a href="/profile">My account</a><a href="/my-listings">My properties</a>{logout}</>
-      : <><a className="ag-account-link" href="/profile">My account</a><a className="ag-account-link" href="/my-listings">My properties</a>{logout}</>;
+      ? <><a href="/profile">My account</a><a href="/my-listings">My properties</a><a href="/visits">Visits &amp; tours</a>{logout}</>
+      : <><a className="ag-account-link" href="/profile">My account</a><a className="ag-account-link" href="/my-listings">My properties</a><a className="ag-account-link" href="/visits">Visits</a>{logout}</>;
   }
   return mobile
     ? <><a href="/sign-in">Sign in</a><a href="/sign-up">Create account</a></>

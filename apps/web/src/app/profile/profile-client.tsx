@@ -2,26 +2,30 @@
 
 import { useEffect, useState } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
-import AccountSettingsPanel from "../components/AccountSettingsPanel";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import { getResolvedApiBase } from "../utils/api";
 
 type Profile = { name: string; email: string; phone: string; city: string; about: string };
+type ActivityCounts = { saved: number; listings: number; messages: number; visits: number };
+
 const blank: Profile = { name: "", email: "", phone: "", city: "", about: "" };
 const api = getResolvedApiBase();
 const fallbackPhoto = "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2000&q=95";
+
 function friendlyProfileError(detail: string) {
   if (detail === "Authentication is not configured") return "Profile sync is unavailable because the API is missing its Clerk secret configuration. Set CLERK_SECRET_KEY in the API host to the same Clerk instance used by this website, then redeploy. Your changes are not synced yet.";
   if (detail === "Invalid or expired authentication token") return "The API could not verify this sign-in session. Confirm the website and API use the same Clerk instance, then sign in again.";
   if (detail === "Failed to fetch") return "We couldn't reach the Apna Ghar API. Check the API deployment and CORS configuration, then retry.";
   return detail || "Could not load your account profile.";
 }
+
 const heroPhotos = [
   { src: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2000&q=95", alt: "Bright contemporary home with warm neutral architecture" },
   { src: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=2000&q=95", alt: "Sunlit modern living room opening onto a garden" },
   { src: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2000&q=95", alt: "Modern house exterior with landscaped surroundings" },
 ];
+
 const iconPaths: Record<string, string[]> = {
   home: ["M3 10.8 12 3l9 7.8", "M5.5 9.5V21h13V9.5", "M9 21v-7h6v7"],
   verified: ["M12 2.5 15 4l3.4-.1.8 3.3 2.3 2.5-1.5 3 0 3.4-3.3.8-2.7 2.2-3-1.5-3.4 0-.8-3.3L4.5 12l1.5-3 0-3.4 3.3-.8z", "m8.5 11.8 2.2 2.2 4.8-5"],
@@ -48,7 +52,11 @@ const iconPaths: Record<string, string[]> = {
   login: ["M10 17l5-5-5-5", "M15 12H3", "M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"],
   verified_user: ["M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z", "m8 12 2.5 2.5L16 9"],
   home_pin: ["M3 10 12 3l9 7", "M5 9v12h14V9", "M12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z", "M12 11v3"],
+  calendar: ["M7 3v3", "M17 3v3", "M4 8h16", "M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"],
+  chat: ["M4 5h16v11H8l-4 4V5Z"],
+  palette: ["M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h4a4 4 0 0 0 4-4 6 6 0 0 0-9-6Z"],
 };
+
 const Icon = ({ children, className = "" }: { children: string; className?: string }) => (
   <svg aria-hidden="true" className={"profile-inline-icon " + className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     {(iconPaths[children] || iconPaths.home).map((d, i) => <path d={d} key={i} />)}
@@ -60,6 +68,7 @@ function ProfileClientWithClerk() {
   const { openUserProfile, signOut } = useClerk();
   const { user } = useUser();
   const [profile, setProfile] = useState<Profile>(blank);
+  const [counts, setCounts] = useState<ActivityCounts | null>(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -76,19 +85,53 @@ function ProfileClientWithClerk() {
         try {
           const raw = localStorage.getItem("apna-ghar-profile");
           if (raw && !cancelled) setProfile({ ...blank, ...JSON.parse(raw) });
-        } catch { if (!cancelled) setMessage("Could not load this browser's saved profile."); }
+          const savedRaw = localStorage.getItem("apna-ghar-saved-homes");
+          const savedArr = savedRaw ? JSON.parse(savedRaw) : [];
+          if (!cancelled) {
+            setCounts({ saved: Array.isArray(savedArr) ? savedArr.length : 0, listings: 0, messages: 0, visits: 0 });
+          }
+        } catch {
+          if (!cancelled) setMessage("Could not load this browser's saved profile.");
+        }
         return;
       }
       setLoading(true);
       try {
         const token = await getToken();
         if (!token) throw new Error("Your session is not ready. Please sign in again.");
-        const response = await fetch(api + "/users/me/profile", { headers: { Authorization: "Bearer " + token, Accept: "application/json" } });
+        const headers = { Authorization: "Bearer " + token, Accept: "application/json" };
+
+        const [response, savedRes, mineRes, convsRes, visitsMineRes, visitsRecRes] = await Promise.all([
+          fetch(api + "/users/me/profile", { headers }),
+          fetch("/api/v1/saved-properties", { headers, cache: "no-store" }).catch(() => null),
+          fetch(api + "/properties/mine", { headers }).catch(() => null),
+          fetch("/api/v1/conversations", { headers, cache: "no-store" }).catch(() => null),
+          fetch("/api/v1/visit-requests", { headers, cache: "no-store" }).catch(() => null),
+          fetch("/api/v1/visit-requests/received", { headers, cache: "no-store" }).catch(() => null),
+        ]);
+
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(typeof body.message === "string" ? body.message : "Could not load your account profile.");
+
+        const [savedList, mineList, convsList, visitsMine, visitsRec] = await Promise.all([
+          savedRes && savedRes.ok ? savedRes.json().catch(() => []) : [],
+          mineRes && mineRes.ok ? mineRes.json().catch(() => []) : [],
+          convsRes && convsRes.ok ? convsRes.json().catch(() => []) : [],
+          visitsMineRes && visitsMineRes.ok ? visitsMineRes.json().catch(() => []) : [],
+          visitsRecRes && visitsRecRes.ok ? visitsRecRes.json().catch(() => []) : [],
+        ]);
+
         if (!cancelled) {
           const serverProfile = { ...blank, ...body };
           setProfile({ ...serverProfile, email: serverProfile.email || user?.primaryEmailAddress?.emailAddress || "" });
+          setCounts({
+            saved: Array.isArray(savedList) ? savedList.length : 0,
+            listings: Array.isArray(mineList) ? mineList.length : 0,
+            messages: Array.isArray(convsList) ? convsList.length : 0,
+            visits:
+              (Array.isArray(visitsMine) ? visitsMine.length : 0) +
+              (Array.isArray(visitsRec) ? visitsRec.length : 0),
+          });
           setMessage("");
         }
       } catch (error) {
@@ -186,11 +229,11 @@ function ProfileClientWithClerk() {
             </div>
           </div>
           <div className="profile-stitch-hero-insights">
-            <div className="profile-stitch-insight-heading"><span className="profile-stitch-kicker"><Icon>insights</Icon> Your account</span><span className="profile-stitch-account-label">Quick links</span></div>
+            <div className="profile-stitch-insight-heading"><span className="profile-stitch-kicker"><Icon>insights</Icon> Live account</span><span className="profile-stitch-account-label">Quick links</span></div>
             <div className="profile-stitch-insight-links">
-              <a href="/saved"><span className="profile-stitch-insight-icon"><Icon>favorite</Icon></span><strong>Saved homes</strong></a>
-              <a href="/my-listings"><span className="profile-stitch-insight-icon"><Icon>real_estate_agent</Icon></span><strong>My properties</strong></a>
-              <a href="/search"><span className="profile-stitch-insight-icon"><Icon>search</Icon></span><strong>Explore homes</strong></a>
+              <a href="/saved"><span className="profile-stitch-insight-icon"><Icon>favorite</Icon></span><strong>Saved ({counts ? counts.saved : "—"})</strong></a>
+              <a href="/my-listings"><span className="profile-stitch-insight-icon"><Icon>real_estate_agent</Icon></span><strong>Listings ({counts ? counts.listings : "—"})</strong></a>
+              <a href="/visits"><span className="profile-stitch-insight-icon"><Icon>calendar</Icon></span><strong>Visits ({counts ? counts.visits : "—"})</strong></a>
             </div>
           </div>
           <div className="profile-stitch-completeness">
@@ -232,9 +275,12 @@ function ProfileClientWithClerk() {
           </section>
 
           <section className="profile-stitch-card profile-stitch-shortcuts">
-            <div><span className="profile-stitch-overline">QUICK ACCESS</span><h2>Your property journey</h2><p>Pick up where you left off.</p></div>
-            <a href="/saved"><Icon>favorite</Icon><span><strong>Saved homes</strong><small>Properties you bookmarked</small></span><Icon>arrow_outward</Icon></a>
-            <a href="/my-listings"><Icon>real_estate_agent</Icon><span><strong>My listings</strong><small>Manage properties you posted</small></span><Icon>arrow_outward</Icon></a>
+            <div><span className="profile-stitch-overline">QUICK ACCESS</span><h2>Your property journey</h2><p>Pick up where you left off with live account counts.</p></div>
+            <a href="/saved"><Icon>favorite</Icon><span><strong>Saved homes{counts ? ` (${counts.saved})` : ""}</strong><small>Properties you bookmarked</small></span><Icon>arrow_outward</Icon></a>
+            <a href="/my-listings"><Icon>real_estate_agent</Icon><span><strong>My listings{counts ? ` (${counts.listings})` : ""}</strong><small>Manage properties you posted</small></span><Icon>arrow_outward</Icon></a>
+            <a href="/visits"><Icon>calendar</Icon><span><strong>Visits &amp; walkthroughs{counts ? ` (${counts.visits})` : ""}</strong><small>Track scheduled tours and incoming requests</small></span><Icon>arrow_outward</Icon></a>
+            <a href="/messages"><Icon>chat</Icon><span><strong>Messages{counts ? ` (${counts.messages})` : ""}</strong><small>Direct buyer &amp; owner conversations</small></span><Icon>arrow_outward</Icon></a>
+            <a href="/appearance"><Icon>palette</Icon><span><strong>Appearance &amp; themes</strong><small>Switch across all 5 palettes or System default</small></span><Icon>arrow_outward</Icon></a>
           </section>
         </div>
 
@@ -242,12 +288,11 @@ function ProfileClientWithClerk() {
           <section className="profile-stitch-card profile-stitch-security-card">
             <div className="profile-stitch-security-heading"><div><span className="profile-stitch-overline">ACCOUNT PROTECTION</span><h2>Security &amp; access</h2><p>Manage sign-in and active account access.</p></div><span className="profile-stitch-security-icon"><Icon>admin_panel_settings</Icon></span></div>
             <div className="profile-stitch-tabs" role="tablist" aria-label="Account settings sections">
-              
               <button type="button" role="tab" aria-selected={securityTab === "security"} className={securityTab === "security" ? "is-active" : ""} onClick={() => setSecurityTab("security")}><Icon>shield</Icon> Security</button>
               <button type="button" role="tab" aria-selected={securityTab === "sessions"} className={securityTab === "sessions" ? "is-active" : ""} onClick={() => setSecurityTab("sessions")}><Icon>devices</Icon> Sessions</button>
             </div>
             {securityTab === "security" && <div className="profile-stitch-security-content" role="tabpanel"><div className="profile-stitch-security-row"><span className="profile-stitch-row-icon"><Icon>lock</Icon></span><div><strong>Authentication</strong><p>{isSignedIn ? "Your sign-in is managed by your authentication provider." : "Sign in to manage account security."}</p></div></div>{isSignedIn ? <button className="profile-stitch-security-link" type="button" onClick={() => openUserProfile()}><Icon>shield</Icon> Manage security settings <Icon>arrow_outward</Icon></button> : <a className="profile-stitch-security-link" href="/sign-in"><Icon>login</Icon> Sign in to secure your account <Icon>arrow_outward</Icon></a>}</div>}
-            {securityTab === "sessions" && <div className="profile-stitch-security-content" role="tabpanel"><div className="profile-stitch-session-note"><Icon>devices</Icon><p>For your security, session management is handled by your sign-in provider. Use account settings there to review active sessions.</p></div>{isSignedIn ? <button className="profile-stitch-security-link" type="button" onClick={() => openUserProfile()}><Icon>devices</Icon> Manage sessions & access <Icon>arrow_outward</Icon></button> : <a className="profile-stitch-security-link" href="/sign-in"><Icon>login</Icon> Sign in to manage access <Icon>arrow_outward</Icon></a>}</div>}
+            {securityTab === "sessions" && <div className="profile-stitch-security-content" role="tabpanel"><div className="profile-stitch-session-note"><Icon>devices</Icon><p>For your security, session management is handled by your sign-in provider. Use account settings there to review active sessions.</p></div>{isSignedIn ? <button className="profile-stitch-security-link" type="button" onClick={() => openUserProfile()}><Icon>devices</Icon> Manage sessions &amp; access <Icon>arrow_outward</Icon></button> : <a className="profile-stitch-security-link" href="/sign-in"><Icon>login</Icon> Sign in to manage access <Icon>arrow_outward</Icon></a>}</div>}
             <div className="profile-stitch-security-foot"><Icon>verified_user</Icon> Never share your password or one-time codes.</div>{isSignedIn && <button className="profile-stitch-logout" type="button" onClick={() => void signOut({ redirectUrl: "/" })}><span aria-hidden="true">↪</span> Sign out of Apna Ghar</button>}
           </section>
 
@@ -263,10 +308,7 @@ function ProfileClientWithClerk() {
   </main>;
 }
 
-
 export default function ProfilePage() {
-  // CI and local previews may build without Clerk environment variables. Do not
-  // render Clerk hooks outside ClerkProvider in that configuration.
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     return (
       <main className="interior-page profile-redesign">
