@@ -13,6 +13,7 @@ import { MessageRateLimit } from '../src/conversations/schemas/message-rate-limi
 import { Message } from '../src/conversations/schemas/message.schema';
 import { PropertyOffer } from '../src/conversations/schemas/property-offer.schema';
 import { UploadedAttachment } from '../src/conversations/schemas/uploaded-attachment.schema';
+import { EntitlementsService } from '../src/entitlements/entitlements.service';
 
 function chainQuery<T>(value: T) {
   return {
@@ -184,6 +185,10 @@ describe('Conversations & Messaging Module Endpoints (e2e)', () => {
     }),
   };
 
+  const mockEntitlementsService = {
+    assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [ConversationsController],
@@ -194,6 +199,7 @@ describe('Conversations & Messaging Module Endpoints (e2e)', () => {
         { provide: getModelToken(Message.name), useValue: mockMessageModel },
         { provide: getModelToken(PropertyOffer.name), useValue: mockOfferModel },
         { provide: getModelToken(UploadedAttachment.name), useValue: mockUploadedAttachmentModel },
+        { provide: EntitlementsService, useValue: mockEntitlementsService },
         { provide: ConfigService, useValue: { get: () => 'sk_test_mock' } },
       ],
     })
@@ -233,6 +239,7 @@ describe('Conversations & Messaging Module Endpoints (e2e)', () => {
     currentUserId = 'user_buyer_1';
     isAuthenticated = true;
     jest.clearAllMocks();
+    mockEntitlementsService.assertFeatureEnabled.mockResolvedValue(undefined);
   });
 
   it('1. GET /api/v1/conversations - lists current user conversations', async () => {
@@ -406,6 +413,28 @@ describe('Conversations & Messaging Module Endpoints (e2e)', () => {
     isAuthenticated = false;
     const res = await fetch(`${await app.getUrl()}/api/v1/conversations`);
     expect(res.status).toBe(401);
+  });
+
+  it('18. Security: Blocks starting a new conversation when instantMessaging entitlement is disabled', async () => {
+    mockConversationModel.findOne.mockReturnValueOnce({ exec: jest.fn().mockResolvedValue(null) });
+    mockEntitlementsService.assertFeatureEnabled.mockRejectedValueOnce(
+      new ForbiddenException({
+        statusCode: 403,
+        code: 'ENTITLEMENT_FEATURE_DISABLED',
+        message: 'Instant messaging is not enabled on your current plan.',
+        feature: 'instantMessaging',
+      }),
+    );
+
+    const res = await fetch(`${await app.getUrl()}/api/v1/conversations/property/${validPropertyId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token' },
+      body: JSON.stringify({ message: 'Should be blocked' }),
+    });
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.code).toBe('ENTITLEMENT_FEATURE_DISABLED');
+    expect(mockEntitlementsService.assertFeatureEnabled).toHaveBeenCalledWith('user_buyer_1', 'instantMessaging');
   });
 });
 
