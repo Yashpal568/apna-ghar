@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
 import { fetchApi, getResolvedApiBase } from "../utils/api";
+import { getBuildSha } from "../utils/buildInfo";
 import "./property-detail.css";
 
 type Property = {
@@ -488,7 +489,7 @@ function Detail({
     return (
       <div
         className="property-detail-scope bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col justify-between"
-        data-build-sha={process.env.NEXT_PUBLIC_BUILD_SHA || "unknown"}
+        data-build-sha={getBuildSha()}
       >
         <div className="desktop-only hidden lg:block">
           <SiteHeader active="browse" />
@@ -521,7 +522,7 @@ function Detail({
     return (
       <div
         className="property-detail-scope bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col justify-between"
-        data-build-sha={process.env.NEXT_PUBLIC_BUILD_SHA || "unknown"}
+        data-build-sha={getBuildSha()}
       >
         <div className="desktop-only hidden lg:block">
           <SiteHeader active="browse" />
@@ -572,7 +573,7 @@ function Detail({
   return (
     <div
       className="property-detail-scope bg-surface font-body-md text-on-surface antialiased"
-      data-build-sha={process.env.NEXT_PUBLIC_BUILD_SHA || "unknown"}
+      data-build-sha={getBuildSha()}
     >
       {/* Toast Notification */}
       {toastMessage && (

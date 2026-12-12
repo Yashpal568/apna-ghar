@@ -1,44 +1,53 @@
 # Milestones
 
+> **Reconciled:** 12 December 2026 (against `origin/main` commit `91a64bb` and live-browser acceptance report on `bb8a9e8`).
+
 ## M0 — Product and technology decisions — COMPLETE
 - React Native Community CLI selected for the eventual mobile app.
 - NestJS + TypeScript selected for the backend modular monolith.
 - Next.js selected for public SEO website and dedicated admin area.
-- Clerk selected as identity provider; non-OTP sign-in method must be confirmed before implementation.
-- MongoDB selected for persistence; integration intentionally deferred until the domain/API workflows are ready.
-- Cloudinary selected as the intended listing-image provider; credentials and production integration are deferred.
-- Blue/green branding and system light/dark themes confirmed.
+- Clerk selected as identity provider.
+- MongoDB Atlas selected for persistence.
+- Cloudinary selected as listing-image, video, and private attachment provider.
+- Blue/green branding and 5-theme light/dark system confirmed.
 - Free launch with payment collection disabled; subscription entitlements remain part of the backend design.
 
-## M1 — Foundation implementation — COMPLETE; CI REMEDIATION — NEXT GATE
-- Stabilize npm workspaces, shared packages, environment validation, API health/readiness, tests and CI.
-- Prioritize API and Next.js web developer experience.
-- Mobile workspace may remain parked; native Android/iOS projects are not an acceptance blocker for the current web-first phase.
-- Foundation scaffolding, health/readiness, shared packages, test wiring and setup docs are implemented. CI failures are explicitly deferred to the immediate follow-up task; fix all workflows before starting M2. Never claim green checks without actual success.
+## M1 — Foundation implementation — COMPLETE (subject to remaining CI quality-gate gaps)
+- npm workspaces, shared packages, environment validation, API health/readiness, tests and CI (`ci.yml`, `quality-checks.yml`, `production-api-smoke.yml`).
+- Remaining CI quality-gate gaps (`lint:web` and `npm audit` gating, linking `deploy-cloudflare.yml` to `ci.yml`) are tracked in [M8.3-M9-REMAINING-TASKS.md](roadmap/M8.3-M9-REMAINING-TASKS.md).
 
-## M2 — Web experience — IMPLEMENTATION VERIFIED; LIVE BROWSER ACCEPTANCE IN PROGRESS
-Responsive marketing/home page, property search/filter/sort, property detail pages, city/category landing pages, customer accounts, favorites, seller/broker dashboards and listing management.
+## M2 — Web experience — IMPLEMENTATION COMPLETE; PUBLIC LIVE BROWSER ACCEPTANCE PASSED
+- Responsive marketing/home page, property search/filter/sort/pagination, property detail pages, city/category landing pages, customer accounts, favorites, owner workspace (`/my-listings`), listing wizard (`/list-property`), messaging (`/messages`), visits (`/visits`), help, forgot-password, appearance, and redesigned trust/legal pages.
+- Public routes and responsive Desktop/Tablet/Mobile checks passed in the 12 Dec 2026 live-browser run. Minor UI polish items are tracked in M8.3–M9.
 
-## M3 — Backend domain and identity — IMPLEMENTATION COMPLETE; LIVE ACCEPTANCE PENDING
-Clerk server-side token verification, profile sync, roles/permissions, versioned API, property/category/user/favorite/contact/report domains, validation, consistent errors and test coverage. Design repository interfaces before database integration.
+## M3 — Backend domain and identity — IMPLEMENTATION COMPLETE; AUTHENTICATED ACCEPTANCE STILL PENDING
+- Clerk server-side JWT verification, profile sync, roles/permissions, versioned REST API, property/category/user/saved/contact/report/visit/conversation/offer domains, validation, consistent errors, unit and E2E test coverage.
+- Authenticated live-production acceptance across real buyer/owner/admin sessions remains pending.
 
-## M4 — Dedicated admin and moderation — IMPLEMENTATION COMPLETE; LIVE ACCEPTANCE PENDING
-Server-protected admin access, dashboard metrics, users, listings, categories, reports, moderation, configuration and audit log. Every privileged API operation must enforce server-side permissions.
+## M4 — Dedicated admin and moderation — IMPLEMENTATION COMPLETE; AUTHENTICATED ADMIN ACCEPTANCE STILL PENDING
+- Server-protected admin access (`AdminAuthGuard`), DB-backed overview metrics, users, listings, categories, reports, moderation, audit log, platform settings (`platform_settings`), and plans (`admin_plans`) implemented and merged.
+- `/admin` overview route regression restored (`3b134cf`) with `/admin/settings` preserved as a separate route.
+- Live authenticated browser acceptance of `/admin` and `/admin/settings` remains **BLOCKED** pending an authorized admin session.
 
-## M5 — Marketing SEO and growth foundations
-Unique metadata, canonical URLs, sitemap, robots, accurate structured data, internal linking, indexable local landing pages, private-route indexing controls, performance and analytics readiness.
+## M5 — Marketing SEO and growth foundations — PARTIAL
+- Implemented: metadata, canonical URLs, `sitemap.xml`, `robots.txt`, JSON-LD schemas (`Organization`, `WebSite`, `BreadcrumbList`, `RealEstateListing`), city/category landing pages, private-route `noindex`.
+- Remaining: raster 1200×630 OG image (currently `/icon.svg`), Cloudflare-active analytics (Vercel script is gated on `VERCEL === '1'`), duplicate `<title>` suffix on `/profile` and `/sign-in`, hardcoded fallback URLs in `sitemap.ts` / `property/[id]/page.tsx`.
 
-## M6 — Security and reliability
-Threat model, validation, secure headers, CORS, rate limiting, auth/authorization tests, upload controls, secrets hygiene, redacted logs, dependency scanning, privacy/legal content, monitoring and backup/restore plan.
+## M6 — Security and reliability — CORE SECURITY IMPLEMENTATION COMPLETE; REMAINING PRODUCTION HARDENING TRACKED
+- Implemented: server-side auth & ownership guards, participant-scoped messaging privacy, signed private attachment delivery, DTO validation (`whitelist` + `forbidNonWhitelisted`), baseline security headers, rate limiting, suspended-admin rejection, admin proxy path validation, immutable audit log, DB-backed admin settings/plans, and removal of hardcoded QA admin ID.
+- Remaining: Clerk Development-to-Production migration (owner action), non-admin proxy wildcard CORS cleanup, Tailwind Play CDN removal (in progress in M8.3), CSP header, distributed rate limiting, monitoring/alerting, and MongoDB backup/restore drill.
 
-## M7 — SaaS-ready entitlements
-Plan catalog, Free assignment, stable feature keys, usage limits, admin plan editor and server-side enforcement. Billing/payment collection remains disabled unless explicitly approved.
+## M7 — SaaS-ready entitlements — IMPLEMENTED AND MERGED
+- Plan catalog persisted in MongoDB `admin_plans`, Free (`free-community`) default assignment, strict fail-closed numeric/flag validation, required DI in enforcement services, `GET /api/v1/entitlements/me`, and server-side enforcement for `maxActiveListings`, `instantMessaging`, and `visitScheduling`.
+- Payment collection remains strictly disabled (`₹0` zero-brokerage guarantee).
 
-## M8 — MongoDB and Cloudinary integration
-Database schemas/indexes/seeds, repository integration, image upload authorization, file limits, Cloudinary transformations/cleanup, integration tests and failure handling.
+## M8 — MongoDB, Cloudinary & Production Hardening — PARTIAL (production hardening and remaining integration cleanup)
+- MongoDB Atlas schemas/indexes and Cloudinary uploads for images, videos, and private conversation attachments are implemented and live.
+- Remaining M8.3+ work: build SHA verification hardening, Tailwind Play CDN removal, Cloudinary orphan asset cleanup, `properties.service.ts` query/category cleanup, owner enquiry count wiring, and remaining hardening items in [M8.3-M9-REMAINING-TASKS.md](roadmap/M8.3-M9-REMAINING-TASKS.md).
 
-## M9 — Release QA
-End-to-end buyer/seller/admin flows, accessibility, SEO, performance, security, staging smoke tests, monitoring and rollback checks.
+## M9 — Release QA — IN PROGRESS (public browser acceptance passed; authenticated and release checks remain)
+- Completed: public live-browser acceptance test on 12 Dec 2026 ([PRODUCTION-LIVE-BROWSER-ACCEPTANCE-2026-12-12.md](qa/PRODUCTION-LIVE-BROWSER-ACCEPTANCE-2026-12-12.md)), M7 functional acceptance & frontend regression reports.
+- Remaining: authenticated buyer/owner/admin production browser acceptance, Clerk production migration, monitoring/alerting, backup/restore drill, and final release sign-off.
 
-## M10 — Mobile application (LAST)
-Only after web, backend, admin, SEO, security, SaaS and MongoDB/Cloudinary integrations are accepted, finish the React Native Community CLI Android/iOS application against stable shared API contracts.
+## M10 — Mobile application (LAST) — DEFERRED
+- React Native Community CLI workspace remains parked until web, backend, security, hardening, and M9 release QA are accepted.

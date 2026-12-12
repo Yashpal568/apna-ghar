@@ -1,5 +1,9 @@
 @import "../../../../styles/design-tokens.css";
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --content-width: 1240px;
   --shadow-soft: 0 20px 60px rgb(15 23 42 / 7%);

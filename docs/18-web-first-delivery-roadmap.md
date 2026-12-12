@@ -1,5 +1,7 @@
 # Apna Ghar — Web-First Delivery Roadmap
 
+> **Reconciled:** 12 December 2026 (see [08-milestones.md](08-milestones.md) and [M8.3-M9-REMAINING-TASKS.md](roadmap/M8.3-M9-REMAINING-TASKS.md) for current task-level status).
+
 ## Product delivery rule
 Build and validate the web product and backend first. The React Native mobile application is explicitly deferred until the web product, backend contracts, security controls, admin operations, SEO, SaaS foundation, and media/data integrations are stable.
 
