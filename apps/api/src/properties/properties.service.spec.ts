@@ -21,9 +21,14 @@ describe('PropertiesService', () => {
   };
   let service: PropertiesService;
 
+  const entitlements = {
+    assertCanCreateListing: jest.fn().mockResolvedValue(undefined),
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new PropertiesService(model as never);
+    entitlements.assertCanCreateListing.mockResolvedValue(undefined);
+    service = new PropertiesService(model as never, undefined, entitlements as never);
   });
 
   it('filters public inventory to active, non-deleted listings and returns pagination metadata', async () => {

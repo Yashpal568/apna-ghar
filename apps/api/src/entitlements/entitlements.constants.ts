@@ -2,6 +2,8 @@ export const DEFAULT_FREE_PLAN_ID = 'free-community';
 
 export const ENTITLEMENT_CACHE_TTL_MS = 30_000;
 
+export const MAX_ALLOWED_LISTING_LIMIT = 10_000;
+
 export const ENTITLEMENT_ERROR_CODES = {
   LIMIT_REACHED: 'ENTITLEMENT_LIMIT_REACHED',
   FEATURE_DISABLED: 'ENTITLEMENT_FEATURE_DISABLED',
@@ -46,8 +48,8 @@ export const SAFE_FALLBACK_FREE_PLAN: EffectivePlanSnapshot = {
 };
 
 /**
- * Fail-closed snapshot returned when the effective Free plan itself is explicitly
- * disabled by an administrator.
+ * Fail-closed snapshot returned when a plan is disabled or contains malformed
+ * database values. Never grants privileges or unlimited quota.
  */
 export const DISABLED_PLAN_FEATURES: EffectivePlanFeatures = {
   zeroBrokerage: true,
@@ -56,3 +58,26 @@ export const DISABLED_PLAN_FEATURES: EffectivePlanFeatures = {
   verifiedBadge: false,
   maxActiveListings: 0,
 };
+
+export function isValidActivePlanStatus(
+  status: unknown,
+): status is 'active' | 'launch_included' {
+  return status === 'active' || status === 'launch_included';
+}
+
+export function parseStrictBooleanFlag(value: unknown): boolean {
+  return value === true;
+}
+
+export function parseSafeListingLimit(value: unknown): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > MAX_ALLOWED_LISTING_LIMIT
+  ) {
+    return 0;
+  }
+  return value;
+}

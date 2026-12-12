@@ -26,7 +26,10 @@ describe('VisitRequestsService', () => {
       find: jest.fn(),
       findOne: jest.fn(),
     };
-    service = new VisitRequestsService(requestsModel as never, propertiesModel as never);
+    const entitlements = {
+      assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new VisitRequestsService(requestsModel as never, propertiesModel as never, entitlements as never);
   });
 
   it('lists visit requests submitted by the user', async () => {

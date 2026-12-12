@@ -58,6 +58,9 @@ describe('Apna Ghar M6 — Two-Account Messaging Isolation & Private Attachment 
     PropertyModel = conn.model(Property.name, PropertySchema);
     UserProfileModel = conn.model(UserProfile.name, UserProfileSchema);
 
+    const entitlements = {
+      assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
+    };
     controller = new ConversationsController(
       ConversationModel,
       PropertyModel,
@@ -65,6 +68,7 @@ describe('Apna Ghar M6 — Two-Account Messaging Isolation & Private Attachment 
       MessageModel,
       PropertyOfferModel,
       UploadedAttachmentModel,
+      entitlements as never,
     );
 
     // Seed test users

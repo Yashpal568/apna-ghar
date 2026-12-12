@@ -43,6 +43,9 @@ describe('ConversationsController', () => {
       findOne: jest.fn().mockReturnValue(chain(null)),
       updateOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 1 }) }),
     };
+    const entitlements = {
+      assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
+    };
     controller = new ConversationsController(
       conversations as never,
       properties as never,
@@ -50,6 +53,7 @@ describe('ConversationsController', () => {
       messageDocuments as never,
       offers as never,
       uploadedAttachments as never,
+      entitlements as never,
     );
   });
 

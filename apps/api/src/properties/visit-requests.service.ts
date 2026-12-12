@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { VisitRequest, VisitRequestDocument } from './schemas/visit-request.schema';
@@ -10,7 +10,7 @@ export class VisitRequestsService {
   constructor(
     @InjectModel(VisitRequest.name) private readonly requests: Model<VisitRequestDocument>,
     @InjectModel(Property.name) private readonly properties: Model<PropertyDocument>,
-    @Optional() private readonly entitlementsService?: EntitlementsService,
+    private readonly entitlementsService: EntitlementsService,
   ) {}
 
   async listMine(userId: string) {
@@ -25,9 +25,7 @@ export class VisitRequestsService {
   }
 
   async create(userId: string, propertyId: string, input: { preferredDate: string; preferredTime: string; message?: string }) {
-    if (this.entitlementsService) {
-      await this.entitlementsService.assertFeatureEnabled(userId, 'visitScheduling');
-    }
+    await this.entitlementsService.assertFeatureEnabled(userId, 'visitScheduling');
     const mongoose = await import('mongoose');
     if (!mongoose.isValidObjectId(propertyId)) return null;
     const property = await this.properties.findOne({ _id: propertyId, status: 'active', deletedAt: null }).select('_id ownerId').lean().exec();

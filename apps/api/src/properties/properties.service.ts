@@ -11,17 +11,15 @@ import { EntitlementsService } from '../entitlements/entitlements.service';
 export class PropertiesService {
   constructor(
     @InjectModel(Property.name) private readonly properties: Model<PropertyDocument>,
-    @Optional() private readonly usersService?: UsersService,
-    @Optional() private readonly entitlementsService?: EntitlementsService,
+    @Optional() private readonly usersService: UsersService | undefined,
+    private readonly entitlementsService: EntitlementsService,
   ) {}
 
   async create(ownerId: string, input: CreatePropertyDto) {
     // Enforce server-side plan quota before creating a new listing.
     // Note: Without multi-document transactions, parallel create requests from
     // the same owner can briefly race around count-then-create; see M8.2 docs.
-    if (this.entitlementsService) {
-      await this.entitlementsService.assertCanCreateListing(ownerId);
-    }
+    await this.entitlementsService.assertCanCreateListing(ownerId);
     const base = input.title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90) || 'property';
     const slug = `${base}-${Date.now().toString(36)}`;
     const property = await this.properties.create({

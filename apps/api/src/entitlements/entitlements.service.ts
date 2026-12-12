@@ -12,6 +12,9 @@ import {
   EffectivePlanSnapshot,
   EntitlementFeatureKey,
   SAFE_FALLBACK_FREE_PLAN,
+  isValidActivePlanStatus,
+  parseSafeListingLimit,
+  parseStrictBooleanFlag,
 } from './entitlements.constants';
 
 interface CachedPlanEntry {
@@ -82,25 +85,38 @@ export class EntitlementsService {
   }
 
   private toSnapshot(plan: AdminPlan): EffectivePlanSnapshot {
-    if (plan.status === 'disabled') {
+    const safeId = typeof plan?.planId === 'string' && plan.planId.trim() ? plan.planId.trim().toLowerCase() : 'invalid';
+    const safeName = typeof plan?.name === 'string' && plan.name.trim() ? plan.name.trim() : 'Unavailable Plan';
+
+    if (!plan || typeof plan !== 'object' || !isValidActivePlanStatus(plan.status)) {
       return {
-        id: plan.planId,
-        name: plan.name,
+        id: safeId,
+        name: safeName,
+        status: 'disabled',
+        features: { ...DISABLED_PLAN_FEATURES },
+      };
+    }
+
+    const rawFeatures = plan.features;
+    if (!rawFeatures || typeof rawFeatures !== 'object' || Array.isArray(rawFeatures)) {
+      return {
+        id: safeId,
+        name: safeName,
         status: 'disabled',
         features: { ...DISABLED_PLAN_FEATURES },
       };
     }
 
     return {
-      id: plan.planId,
-      name: plan.name,
+      id: safeId,
+      name: safeName,
       status: plan.status,
       features: {
-        zeroBrokerage: Boolean(plan.features?.zeroBrokerage),
-        instantMessaging: Boolean(plan.features?.instantMessaging),
-        visitScheduling: Boolean(plan.features?.visitScheduling),
-        verifiedBadge: Boolean(plan.features?.verifiedBadge),
-        maxActiveListings: Math.max(0, Number(plan.features?.maxActiveListings ?? 0)),
+        zeroBrokerage: parseStrictBooleanFlag(rawFeatures.zeroBrokerage),
+        instantMessaging: parseStrictBooleanFlag(rawFeatures.instantMessaging),
+        visitScheduling: parseStrictBooleanFlag(rawFeatures.visitScheduling),
+        verifiedBadge: parseStrictBooleanFlag(rawFeatures.verifiedBadge),
+        maxActiveListings: parseSafeListingLimit(rawFeatures.maxActiveListings),
       },
     };
   }
@@ -119,11 +135,18 @@ export class EntitlementsService {
 
     if (assignedPlanId !== DEFAULT_FREE_PLAN_ID) {
       const assigned = await this.fetchPlanCached(assignedPlanId);
-      // Invalid or disabled non-free assignments must never grant extra privileges;
-      // fall back safely to the Free plan.
-      if (assigned && assigned.status !== 'disabled') {
+      // If an assigned plan document exists, validate it strictly (fail-closed if
+      // disabled or corrupted — never silently upgrade to the Free plan quota).
+      if (assigned) {
         return this.toSnapshot(assigned);
       }
+      // If the assigned plan ID does not exist in admin_plans at all, fail closed.
+      return {
+        id: assignedPlanId,
+        name: 'Unavailable Plan',
+        status: 'disabled',
+        features: { ...DISABLED_PLAN_FEATURES },
+      };
     }
 
     const freePlan = await this.fetchPlanCached(DEFAULT_FREE_PLAN_ID);
@@ -198,12 +221,15 @@ export class EntitlementsService {
       this.getListingUsage(ownerId),
     ]);
 
-    const limit = plan.features.maxActiveListings;
-    if (usage.countedListings >= limit) {
+    const limit = parseSafeListingLimit(plan.features.maxActiveListings);
+    if (limit <= 0 || usage.countedListings >= limit) {
       throw new ForbiddenException({
         statusCode: 403,
         code: ENTITLEMENT_ERROR_CODES.LIMIT_REACHED,
-        message: `You have reached your plan limit of ${limit} listings (${usage.countedListings} currently counted). Delete an existing listing to create a new one.`,
+        message:
+          limit <= 0
+            ? `Listing creation is currently unavailable on your plan (${plan.name}).`
+            : `You have reached your plan limit of ${limit} listings (${usage.countedListings} currently counted). Delete an existing listing to create a new one.`,
         planId: plan.id,
         limit,
         currentUsage: usage.countedListings,

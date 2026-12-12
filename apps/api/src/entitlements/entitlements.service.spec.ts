@@ -70,15 +70,151 @@ describe('EntitlementsService', () => {
     expect(effective.features.maxActiveListings).toBe(10);
   });
 
-  it('falls back safely to free-community when assigned plan is invalid or disabled', async () => {
+  it('fails closed when assigned plan is disabled (does not silently grant Free plan quota)', async () => {
     usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'builder-portfolio' }));
-    plansModel.findOne
-      .mockReturnValueOnce(mockFindOne({ ...freePlan, planId: 'builder-portfolio', status: 'disabled' }))
-      .mockReturnValueOnce(mockFindOne(freePlan));
+    plansModel.findOne.mockReturnValueOnce(
+      mockFindOne({ ...freePlan, planId: 'builder-portfolio', status: 'disabled' }),
+    );
 
     const effective = await service.resolveEffectivePlan('user_disabled_plan');
-    expect(effective.id).toBe('free-community');
-    expect(effective.features.maxActiveListings).toBe(10);
+    expect(effective.id).toBe('builder-portfolio');
+    expect(effective.status).toBe('disabled');
+    expect(effective.features.maxActiveListings).toBe(0);
+    expect(effective.features.instantMessaging).toBe(false);
+    expect(effective.features.visitScheduling).toBe(false);
+  });
+
+  it('fails closed when assigned plan ID does not exist in admin_plans', async () => {
+    usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'nonexistent-tier' }));
+    plansModel.findOne.mockReturnValueOnce(mockFindOne(null));
+
+    const effective = await service.resolveEffectivePlan('user_bad_plan');
+    expect(effective.id).toBe('nonexistent-tier');
+    expect(effective.status).toBe('disabled');
+    expect(effective.features.maxActiveListings).toBe(0);
+    expect(effective.features.instantMessaging).toBe(false);
+  });
+
+  it('fails closed on malformed maxActiveListings values (NaN, Infinity, negative, string)', async () => {
+    const badLimits: unknown[] = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -5, 'unlimited', '10', 1.5, 999_999, null, undefined];
+
+    for (const badLimit of badLimits) {
+      service.invalidatePlanCache();
+      usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'custom-plan' }));
+      plansModel.findOne.mockReturnValue(
+        mockFindOne({
+          ...freePlan,
+          planId: 'custom-plan',
+          features: { ...freePlan.features, maxActiveListings: badLimit },
+        }),
+      );
+      propertiesModel.countDocuments
+        .mockReturnValueOnce({ exec: async () => 0 })
+        .mockReturnValueOnce({ exec: async () => 0 });
+
+      const effective = await service.resolveEffectivePlan('user_corrupt_limit');
+      expect(effective.features.maxActiveListings).toBe(0);
+
+      await expect(service.assertCanCreateListing('user_corrupt_limit')).rejects.toMatchObject({
+        status: 403,
+        response: expect.objectContaining({
+          code: ENTITLEMENT_ERROR_CODES.LIMIT_REACHED,
+          limit: 0,
+          remaining: 0,
+        }),
+      });
+    }
+  });
+
+  it('fails closed when plan features object is missing or malformed', async () => {
+    for (const badFeatures of [undefined, null, 'invalid', 123, []]) {
+      service.invalidatePlanCache();
+      usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'corrupt-features' }));
+      plansModel.findOne.mockReturnValue(
+        mockFindOne({
+          planId: 'corrupt-features',
+          name: 'Corrupt Plan',
+          status: 'active',
+          features: badFeatures,
+        }),
+      );
+
+      const effective = await service.resolveEffectivePlan('user_corrupt');
+      expect(effective.status).toBe('disabled');
+      expect(effective.features.maxActiveListings).toBe(0);
+      expect(effective.features.instantMessaging).toBe(false);
+      expect(effective.features.visitScheduling).toBe(false);
+      expect(effective.features.verifiedBadge).toBe(false);
+    }
+  });
+
+  it('parses feature flags strictly so malformed truthy values never enable features', async () => {
+    usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'malformed-flags' }));
+    plansModel.findOne.mockReturnValue(
+      mockFindOne({
+        planId: 'malformed-flags',
+        name: 'Malformed Flags Plan',
+        status: 'active',
+        features: {
+          zeroBrokerage: 'false',
+          instantMessaging: 'true',
+          visitScheduling: 1,
+          verifiedBadge: {},
+          maxActiveListings: 5,
+        },
+      }),
+    );
+
+    const effective = await service.resolveEffectivePlan('user_flags');
+    expect(effective.features.zeroBrokerage).toBe(false);
+    expect(effective.features.instantMessaging).toBe(false);
+    expect(effective.features.visitScheduling).toBe(false);
+    expect(effective.features.verifiedBadge).toBe(false);
+    expect(effective.features.maxActiveListings).toBe(5);
+  });
+
+  it('fails closed when plan status is malformed', async () => {
+    usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'bad-status' }));
+    plansModel.findOne.mockReturnValue(
+      mockFindOne({ ...freePlan, planId: 'bad-status', status: 'ENABLED_ADMIN' }),
+    );
+
+    const effective = await service.resolveEffectivePlan('user_status');
+    expect(effective.status).toBe('disabled');
+    expect(effective.features.maxActiveListings).toBe(0);
+    expect(effective.features.instantMessaging).toBe(false);
+  });
+
+  it('preserves valid launch_included / higher-tier plan configurations', async () => {
+    usersModel.findOne.mockReturnValue(mockFindOne({ planId: 'verified-boost' }));
+    plansModel.findOne.mockReturnValue(
+      mockFindOne({
+        planId: 'verified-boost',
+        name: 'Owner Direct Boost',
+        status: 'launch_included',
+        features: {
+          zeroBrokerage: true,
+          instantMessaging: true,
+          visitScheduling: true,
+          verifiedBadge: true,
+          maxActiveListings: 25,
+        },
+      }),
+    );
+
+    const effective = await service.resolveEffectivePlan('user_boost');
+    expect(effective).toEqual({
+      id: 'verified-boost',
+      name: 'Owner Direct Boost',
+      status: 'launch_included',
+      features: {
+        zeroBrokerage: true,
+        instantMessaging: true,
+        visitScheduling: true,
+        verifiedBadge: true,
+        maxActiveListings: 25,
+      },
+    });
   });
 
   it('fails closed when the Free plan itself is disabled by an administrator', async () => {
