@@ -9,6 +9,7 @@ import { PropertyCategory, PropertyCategoryDocument } from '../categories/schema
 import { PlatformSettings, PlatformSettingsDocument } from './schemas/platform-settings.schema';
 import { AdminPlan, AdminPlanDocument } from './schemas/admin-plan.schema';
 import { AdminAuditService } from './admin-audit.service';
+import { EntitlementsService } from '../entitlements/entitlements.service';
 import {
   ListAdminPropertiesQueryDto,
   ListUsersQueryDto,
@@ -120,6 +121,7 @@ export class AdminService {
     @InjectModel(AdminPlan.name) private readonly plansModel: Model<AdminPlanDocument>,
     @Optional() @InjectConnection() private readonly connection?: Connection,
     @Optional() private readonly config?: ConfigService,
+    @Optional() private readonly entitlementsService?: EntitlementsService,
   ) {}
 
   async getOverviewMetrics() {
@@ -575,6 +577,7 @@ export class AdminService {
 
     plan.updatedBy = adminUserId;
     await plan.save();
+    this.entitlementsService?.invalidatePlanCache(planId);
 
     await this.audit.recordLog(
       adminUserId,

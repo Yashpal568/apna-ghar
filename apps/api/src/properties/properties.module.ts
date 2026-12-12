@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from '../users/users.module';
+import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { PropertiesController } from './properties.controller';
 import { PropertiesService } from './properties.service';
 import { PropertyAuthGuard } from './property-auth.guard';
@@ -19,6 +20,7 @@ import { AdminAuthGuard } from './admin-auth.guard';
 @Module({
   imports: [
     UsersModule,
+    EntitlementsModule,
     MongooseModule.forFeature([
       { name: Property.name, schema: PropertySchema },
       { name: SavedProperty.name, schema: SavedPropertySchema },

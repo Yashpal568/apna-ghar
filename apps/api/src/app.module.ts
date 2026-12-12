@@ -7,6 +7,7 @@ import { UsersModule } from './users/users.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { CategoriesModule } from './categories/categories.module';
 import { AdminModule } from './admin/admin.module';
+import { EntitlementsModule } from './entitlements/entitlements.module';
 
 function validateEnvironment(config: Record<string, unknown>) {
   const port = Number(config.API_PORT ?? 4000);
@@ -37,6 +38,7 @@ function validateEnvironment(config: Record<string, unknown>) {
     ConversationsModule,
     CategoriesModule,
     AdminModule,
+    EntitlementsModule,
   ],
 })
 export class AppModule {}

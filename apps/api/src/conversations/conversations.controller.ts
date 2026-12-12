@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, Req, Res, HttpException, HttpStatus, UseGuards, UseInterceptors, UploadedFile, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Optional, Param, Patch, Post, Query, Req, Res, HttpException, HttpStatus, UseGuards, UseInterceptors, UploadedFile, UnauthorizedException } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { InjectModel } from '@nestjs/mongoose';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -16,6 +16,7 @@ import { MessageRateLimit } from './schemas/message-rate-limit.schema';
 import { Message } from './schemas/message.schema';
 import { PropertyOffer } from './schemas/property-offer.schema';
 import { UploadedAttachment } from './schemas/uploaded-attachment.schema';
+import { EntitlementsService } from '../entitlements/entitlements.service';
 
 function hasValidAttachmentSignature(buffer: Buffer, mimetype: string): boolean {
   if (!buffer || buffer.length < 4) return false;
@@ -77,6 +78,7 @@ export class ConversationsController {
     @InjectModel(Message.name) private readonly messages: Model<Message>,
     @InjectModel(PropertyOffer.name) private readonly offers: Model<PropertyOffer>,
     @InjectModel(UploadedAttachment.name) private readonly uploadedAttachments: Model<UploadedAttachment>,
+    @Optional() private readonly entitlementsService?: EntitlementsService,
   ) {}
 
   @Get()
@@ -104,6 +106,9 @@ export class ConversationsController {
 
     let conversation = await this.conversations.findOne({ propertyId: String(property._id), buyerId: request.auth.userId }).exec();
     if (!conversation) {
+      if (this.entitlementsService) {
+        await this.entitlementsService.assertFeatureEnabled(request.auth.userId, 'instantMessaging');
+      }
       try {
         conversation = await this.conversations.create({
           propertyId: String(property._id),

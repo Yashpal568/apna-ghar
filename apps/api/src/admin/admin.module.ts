@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
+import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { UserProfile, UserProfileSchema } from '../users/schemas/user-profile.schema';
 import { Property, PropertySchema } from '../properties/schemas/property.schema';
 import { PropertyReport, PropertyReportSchema } from '../properties/schemas/property-report.schema';
@@ -18,6 +19,7 @@ import { AdminAuthGuard } from '../properties/admin-auth.guard';
   imports: [
     AuthModule,
     UsersModule,
+    EntitlementsModule,
     MongooseModule.forFeature([
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: PlatformSettings.name, schema: PlatformSettingsSchema },

@@ -40,6 +40,9 @@ export class UserProfile {
   @Prop({ required: true, enum: ['active', 'suspended', 'deactivated'], default: 'active', index: true })
   accountStatus!: AccountStatus;
 
+  @Prop({ trim: true, lowercase: true, default: 'free-community', index: true })
+  planId!: string;
+
   @Prop({ type: Date, default: Date.now })
   lastActiveAt!: Date;
 }
