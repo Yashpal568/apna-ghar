@@ -327,3 +327,59 @@ input[type="range"].accent-primary {
   width: 100%;
   height: 100%;
 }
+
+/* 5-Theme Semantic Token Synchronization for Property Detail */
+[data-theme="midnight"],
+[data-theme="graphite"],
+[data-theme="forest"],
+[data-theme="amoled"] {
+  --surface: var(--color-bg, #0d1526);
+  --on-surface: var(--color-text, #f1f5f9);
+  --on-surface-variant: var(--color-text-secondary, #cbd5e1);
+  --surface-container-lowest: var(--color-surface, #131f36);
+  --surface-container-low: var(--color-surface-subtle, #192844);
+  --surface-container: var(--color-surface-subtle, #1c2d4a);
+  --surface-container-high: var(--color-surface-hover, #243656);
+  --surface-container-highest: var(--color-border, #2b3f63);
+  --surface-dim: var(--color-bg, #0b1322);
+  --surface-bright: var(--color-surface, #16243d);
+  --primary: var(--color-primary, #60a5fa);
+  --primary-container: var(--color-primary, #3b82f6);
+  --primary-fixed: rgba(59, 130, 246, 0.22);
+  --primary-fixed-dim: rgba(96, 165, 250, 0.35);
+  --on-primary: #ffffff;
+  --on-primary-container: #eff6ff;
+  --on-primary-fixed: #dbeafe;
+  --secondary: var(--color-green, #34d399);
+  --secondary-container: rgba(16, 185, 129, 0.2);
+  --secondary-fixed: rgba(52, 211, 153, 0.22);
+  --secondary-fixed-dim: rgba(52, 211, 153, 0.35);
+  --on-secondary: #032014;
+  --on-secondary-container: #6ee7b7;
+  --on-secondary-fixed: #a7f3d0;
+  --tertiary: #94a3b8;
+  --tertiary-container: #334155;
+  --outline: var(--color-muted, #94a3b8);
+  --outline-variant: var(--color-border, #263652);
+  --error: #f87171;
+  --error-container: rgba(248, 113, 113, 0.16);
+}
+
+[data-theme="midnight"] .property-detail-scope h1,
+[data-theme="graphite"] .property-detail-scope h1,
+[data-theme="forest"] .property-detail-scope h1,
+[data-theme="amoled"] .property-detail-scope h1,
+[data-theme="midnight"] .property-detail-scope h2,
+[data-theme="graphite"] .property-detail-scope h2,
+[data-theme="forest"] .property-detail-scope h2,
+[data-theme="amoled"] .property-detail-scope h2 {
+  color: var(--color-text, #f8fafc) !important;
+}
+
+[data-theme="midnight"] .property-detail-scope .bg-white,
+[data-theme="graphite"] .property-detail-scope .bg-white,
+[data-theme="forest"] .property-detail-scope .bg-white,
+[data-theme="amoled"] .property-detail-scope .bg-white {
+  background-color: var(--color-surface, #131f36) !important;
+  color: var(--color-text, #f1f5f9) !important;
+}

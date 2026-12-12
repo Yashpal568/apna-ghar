@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import ThemePicker from "../../components/ThemePicker";
+import { fetchApi } from "../../utils/api";
+import { AdminOverviewData, fetchAdminApi } from "../lib/adminApi";
 
 export type AdminSection =
   | "overview"
@@ -26,6 +28,13 @@ interface AdminShellProps {
   pendingReportsCount?: number;
 }
 
+type LiveHealthState = {
+  status: "checking" | "online" | "degraded";
+  dbLabel: string;
+  apiLabel: string;
+  latencyMs: number | null;
+};
+
 export default function AdminShell({
   activeSection,
   children,
@@ -33,19 +42,92 @@ export default function AdminShell({
   title,
   description,
   actions,
-  pendingReportsCount = 0,
+  pendingReportsCount,
 }: AdminShellProps) {
   const pathname = usePathname();
+  const { isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const { signOut } = useClerk();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [livePendingReports, setLivePendingReports] = useState<number>(pendingReportsCount ?? 0);
+  const [health, setHealth] = useState<LiveHealthState>({
+    status: "checking",
+    dbLabel: "Checking…",
+    apiLabel: "Checking…",
+    latencyMs: null,
+  });
 
-  // Close mobile drawer on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (typeof pendingReportsCount === "number") {
+      setLivePendingReports(pendingReportsCount);
+    }
+  }, [pendingReportsCount]);
+
+  // Live backend & MongoDB health check
+  useEffect(() => {
+    let active = true;
+    const probe = async () => {
+      const started = performance.now();
+      try {
+        const res = await fetchApi("/health", { cache: "no-store" });
+        const latencyMs = Math.round(performance.now() - started);
+        const body = await res.json().catch(() => ({}));
+        if (!active) return;
+        const dbConnected =
+          body?.database === "connected" ||
+          body?.db === "connected" ||
+          body?.status === "ok" ||
+          res.ok;
+        setHealth({
+          status: res.ok && dbConnected ? "online" : "degraded",
+          dbLabel: dbConnected ? "Connected" : "Degraded",
+          apiLabel: res.ok ? `HTTP ${res.status} · ${latencyMs}ms` : `HTTP ${res.status}`,
+          latencyMs,
+        });
+      } catch {
+        if (!active) return;
+        setHealth({
+          status: "degraded",
+          dbLabel: "Unreachable",
+          apiLabel: "Offline",
+          latencyMs: null,
+        });
+      }
+    };
+    void probe();
+    const timer = window.setInterval(() => void probe(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // Auto-sync live pending reports badge when caller didn't pass one
+  useEffect(() => {
+    if (typeof pendingReportsCount === "number" || !isSignedIn) return;
+    let active = true;
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || !active) return;
+        const overview = await fetchAdminApi<AdminOverviewData>("/overview", token);
+        if (active && typeof overview?.metrics?.pendingReports === "number") {
+          setLivePendingReports(overview.metrics.pendingReports);
+        }
+      } catch {
+        // Non-blocking badge sync
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [pendingReportsCount, isSignedIn, getToken]);
 
   const displayName =
     user?.fullName?.trim() ||
@@ -53,7 +135,7 @@ export default function AdminShell({
     user?.primaryEmailAddress?.emailAddress?.split("@")[0] ||
     "Administrator";
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress || "admin@apnaghar.in";
+  const userEmail = user?.primaryEmailAddress?.emailAddress || "Authenticated session";
 
   const initials =
     displayName
@@ -128,7 +210,7 @@ export default function AdminShell({
           id: "reports",
           label: "Safety Reports",
           href: "/admin/reports",
-          badge: pendingReportsCount > 0 ? `${pendingReportsCount}` : null,
+          badge: livePendingReports > 0 ? `${livePendingReports}` : null,
           badgeColor: "rose",
           icon: (
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -171,7 +253,7 @@ export default function AdminShell({
           id: "plans",
           label: "Plans & Entitlements",
           href: "/admin/plans",
-          badge: "0% Fee",
+          badge: "Live",
           badgeColor: "emerald",
           icon: (
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -205,7 +287,6 @@ export default function AdminShell({
       {/* 1. TOP NAVBAR */}
       <header className="shadcn-admin-navbar">
         <div className="shadcn-admin-navbar-left">
-          {/* Mobile hamburger button */}
           <button
             type="button"
             className="shadcn-admin-menu-toggle"
@@ -219,7 +300,6 @@ export default function AdminShell({
             </svg>
           </button>
 
-          {/* Brand */}
           <Link href="/admin" className="shadcn-admin-brand">
             <span className="shadcn-admin-brand-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -233,7 +313,6 @@ export default function AdminShell({
             </div>
           </Link>
 
-          {/* Breadcrumb trail */}
           <div className="shadcn-admin-breadcrumbs" aria-label="Breadcrumb">
             <Link href="/admin" className="shadcn-admin-crumb">Console</Link>
             <span className="shadcn-admin-crumb-sep">/</span>
@@ -259,12 +338,20 @@ export default function AdminShell({
         {/* Right Top Actions */}
         <div className="shadcn-admin-navbar-right">
           {/* Live Infrastructure Badge */}
-          <div className="shadcn-admin-health-badge" title="Production MongoDB Atlas & Render API Connected">
-            <span className="shadcn-admin-pulse-dot" />
-            <span>MongoDB Atlas Online</span>
+          <div
+            className={`shadcn-admin-health-badge ${health.status === "degraded" ? "is-degraded" : ""}`}
+            title={`API: ${health.apiLabel} · DB: ${health.dbLabel}`}
+          >
+            <span className={`shadcn-admin-pulse-dot ${health.status === "degraded" ? "is-amber" : ""}`} />
+            <span>
+              {health.status === "checking"
+                ? "Checking API…"
+                : health.status === "online"
+                ? `Live · ${health.latencyMs ?? 0}ms`
+                : "API Degraded"}
+            </span>
           </div>
 
-          {/* View Marketplace Button */}
           <Link href="/" target="_blank" className="shadcn-admin-nav-btn is-secondary" title="Open marketplace in new tab">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 3h6v6" />
@@ -274,12 +361,10 @@ export default function AdminShell({
             <span>View Marketplace</span>
           </Link>
 
-          {/* Theme switcher */}
           <div className="shadcn-admin-theme-wrap">
             <ThemePicker compact />
           </div>
 
-          {/* Admin User Profile Pill & Dropdown */}
           <div className="shadcn-admin-user-pill-wrap">
             <button
               type="button"
@@ -298,7 +383,7 @@ export default function AdminShell({
               </div>
               <div className="shadcn-admin-user-meta">
                 <strong className="shadcn-admin-user-name">{displayName}</strong>
-                <span className="shadcn-admin-role-badge">Super Admin</span>
+                <span className="shadcn-admin-role-badge">Admin</span>
               </div>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shadcn-admin-chevron">
                 <path d="m6 9 6 6 6-6" />
@@ -355,7 +440,6 @@ export default function AdminShell({
 
       {/* 2. BODY CONTAINER: SIDEBAR + MAIN WORKSPACE */}
       <div className="shadcn-admin-body">
-        {/* Mobile Backdrop */}
         {mobileMenuOpen && (
           <div
             className="shadcn-admin-mobile-backdrop"
@@ -364,7 +448,6 @@ export default function AdminShell({
           />
         )}
 
-        {/* SIDEBAR */}
         <aside className={`shadcn-admin-sidebar ${mobileMenuOpen ? "is-open" : ""}`}>
           <div className="shadcn-admin-sidebar-scroll">
             {navItems.map((group, gIdx) => (
@@ -397,31 +480,29 @@ export default function AdminShell({
             ))}
           </div>
 
-          {/* Sidebar Footer Infrastructure Health Card */}
+          {/* Live Sidebar Footer Infrastructure Health Card */}
           <div className="shadcn-admin-sidebar-footer">
             <div className="shadcn-admin-system-card">
               <div className="shadcn-admin-system-row">
-                <span className="shadcn-admin-system-dot is-green" />
+                <span className={`shadcn-admin-system-dot ${health.status === "online" ? "is-green" : "is-amber"}`} />
                 <span className="shadcn-admin-system-title">MongoDB Atlas</span>
-                <span className="shadcn-admin-system-val">Connected</span>
+                <span className="shadcn-admin-system-val">{health.dbLabel}</span>
               </div>
               <div className="shadcn-admin-system-row">
-                <span className="shadcn-admin-system-dot is-blue" />
-                <span className="shadcn-admin-system-title">Render API</span>
-                <span className="shadcn-admin-system-val">200 OK</span>
+                <span className={`shadcn-admin-system-dot ${health.status === "online" ? "is-blue" : "is-amber"}`} />
+                <span className="shadcn-admin-system-title">Backend API</span>
+                <span className="shadcn-admin-system-val">{health.apiLabel}</span>
               </div>
               <div className="shadcn-admin-system-row">
                 <span className="shadcn-admin-system-dot is-emerald" />
-                <span className="shadcn-admin-system-title">Clerk Identity</span>
-                <span className="shadcn-admin-system-val">Enforced</span>
+                <span className="shadcn-admin-system-title">Clerk Guard</span>
+                <span className="shadcn-admin-system-val">{isSignedIn ? "Verified" : "Locked"}</span>
               </div>
             </div>
           </div>
         </aside>
 
-        {/* MAIN WORKSPACE */}
         <main className="shadcn-admin-main">
-          {/* Page Top Heading Bar */}
           {(title || actions) && (
             <div className="shadcn-admin-page-head">
               <div className="shadcn-admin-page-title-wrap">
@@ -435,7 +516,6 @@ export default function AdminShell({
             </div>
           )}
 
-          {/* Workspace Page Content */}
           <div className="shadcn-admin-content">{children}</div>
         </main>
       </div>

@@ -10756,3 +10756,303 @@ body:has(.auth-page) .ag-bottom-nav,
     display: none;
   }
 }
+
+
+/* ==========================================================================
+   Apna Ghar 5-Theme Contrast, Fallback Media & Pro Admin Console Polish
+   ========================================================================== */
+
+/* Clean architectural placeholder when a listing has no uploaded photos */
+.agh-home-redesign .agh-home-photo-fallback {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  padding: 20px !important;
+  color: var(--color-text-secondary, #475569) !important;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-primary, #005bea) 14%, var(--color-surface-subtle, #eef4ff)),
+    color-mix(in srgb, var(--color-green, #00a86b) 12%, var(--color-surface, #ffffff))
+  ) !important;
+  z-index: 0 !important;
+}
+.agh-home-redesign .agh-home-photo-fallback svg {
+  width: 44px !important;
+  height: 44px !important;
+  opacity: 0.55 !important;
+}
+.agh-home-redesign .agh-home-photo-fallback em {
+  font-style: normal !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.4px !important;
+  text-transform: uppercase !important;
+  opacity: 0.72 !important;
+}
+
+/* Homepage full 5-theme dark-mode surface & contrast sync */
+[data-theme="midnight"] .agh-home-redesign,
+[data-theme="graphite"] .agh-home-redesign,
+[data-theme="forest"] .agh-home-redesign,
+[data-theme="amoled"] .agh-home-redesign {
+  background: var(--color-bg) !important;
+  color: var(--color-text) !important;
+}
+
+[data-theme="midnight"] .agh-market-header-scope .agh-header,
+[data-theme="graphite"] .agh-market-header-scope .agh-header,
+[data-theme="forest"] .agh-market-header-scope .agh-header,
+[data-theme="amoled"] .agh-market-header-scope .agh-header {
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent) !important;
+  border-bottom-color: var(--color-border) !important;
+}
+
+[data-theme="midnight"] .agh-market-header-scope .agh-brand .brand-wordmark,
+[data-theme="graphite"] .agh-market-header-scope .agh-brand .brand-wordmark,
+[data-theme="forest"] .agh-market-header-scope .agh-brand .brand-wordmark,
+[data-theme="amoled"] .agh-market-header-scope .agh-brand .brand-wordmark {
+  color: var(--color-text) !important;
+}
+
+[data-theme="midnight"] .agh-home-redesign .agh-home-property-card,
+[data-theme="graphite"] .agh-home-redesign .agh-home-property-card,
+[data-theme="forest"] .agh-home-redesign .agh-home-property-card,
+[data-theme="amoled"] .agh-home-redesign .agh-home-property-card,
+[data-theme="midnight"] .agh-home-redesign .agh-home-category-grid button,
+[data-theme="graphite"] .agh-home-redesign .agh-home-category-grid button,
+[data-theme="forest"] .agh-home-redesign .agh-home-category-grid button,
+[data-theme="amoled"] .agh-home-redesign .agh-home-category-grid button,
+[data-theme="midnight"] .agh-home-redesign .agh-home-benefits article,
+[data-theme="graphite"] .agh-home-redesign .agh-home-benefits article,
+[data-theme="forest"] .agh-home-redesign .agh-home-benefits article,
+[data-theme="amoled"] .agh-home-redesign .agh-home-benefits article {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28) !important;
+}
+
+[data-theme="midnight"] .agh-home-redesign .agh-home-property-content h3 a,
+[data-theme="graphite"] .agh-home-redesign .agh-home-property-content h3 a,
+[data-theme="forest"] .agh-home-redesign .agh-home-property-content h3 a,
+[data-theme="amoled"] .agh-home-redesign .agh-home-property-content h3 a,
+[data-theme="midnight"] .agh-home-redesign .agh-home-owner > div strong,
+[data-theme="graphite"] .agh-home-redesign .agh-home-owner > div strong,
+[data-theme="forest"] .agh-home-redesign .agh-home-owner > div strong,
+[data-theme="amoled"] .agh-home-redesign .agh-home-owner > div strong,
+[data-theme="midnight"] .agh-home-redesign .agh-home-section-heading h2,
+[data-theme="graphite"] .agh-home-redesign .agh-home-section-heading h2,
+[data-theme="forest"] .agh-home-redesign .agh-home-section-heading h2,
+[data-theme="amoled"] .agh-home-redesign .agh-home-section-heading h2 {
+  color: var(--color-text) !important;
+}
+
+[data-theme="midnight"] .agh-home-redesign .agh-home-property-place,
+[data-theme="graphite"] .agh-home-redesign .agh-home-property-place,
+[data-theme="forest"] .agh-home-redesign .agh-home-property-place,
+[data-theme="amoled"] .agh-home-redesign .agh-home-property-place,
+[data-theme="midnight"] .agh-home-redesign .agh-home-property-facts,
+[data-theme="graphite"] .agh-home-redesign .agh-home-property-facts,
+[data-theme="forest"] .agh-home-redesign .agh-home-property-facts,
+[data-theme="amoled"] .agh-home-redesign .agh-home-property-facts,
+[data-theme="midnight"] .agh-home-redesign .agh-home-owner > div small,
+[data-theme="graphite"] .agh-home-redesign .agh-home-owner > div small,
+[data-theme="forest"] .agh-home-redesign .agh-home-owner > div small,
+[data-theme="amoled"] .agh-home-redesign .agh-home-owner > div small {
+  color: var(--color-text-secondary) !important;
+  border-color: var(--color-border) !important;
+}
+
+[data-theme="midnight"] .agh-home-redesign .agh-home-card-actions a,
+[data-theme="graphite"] .agh-home-redesign .agh-home-card-actions a,
+[data-theme="forest"] .agh-home-redesign .agh-home-card-actions a,
+[data-theme="amoled"] .agh-home-redesign .agh-home-card-actions a,
+[data-theme="midnight"] .agh-home-redesign .agh-home-card-actions button:first-child,
+[data-theme="graphite"] .agh-home-redesign .agh-home-card-actions button:first-child,
+[data-theme="forest"] .agh-home-redesign .agh-home-card-actions button:first-child,
+[data-theme="amoled"] .agh-home-redesign .agh-home-card-actions button:first-child {
+  background: var(--color-surface-subtle) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+[data-theme="midnight"] .agh-home-redesign .agh-home-owner-avatar,
+[data-theme="graphite"] .agh-home-redesign .agh-home-owner-avatar,
+[data-theme="forest"] .agh-home-redesign .agh-home-owner-avatar,
+[data-theme="amoled"] .agh-home-redesign .agh-home-owner-avatar {
+  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-surface-subtle)) !important;
+  color: var(--color-text) !important;
+}
+
+[data-theme="midnight"] .agh-home-redesign .agh-home-footer,
+[data-theme="graphite"] .agh-home-redesign .agh-home-footer,
+[data-theme="forest"] .agh-home-redesign .agh-home-footer,
+[data-theme="amoled"] .agh-home-redesign .agh-home-footer {
+  background: var(--color-surface) !important;
+  border-top-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* Clerk Sign-In & Sign-Up Dark-Mode Contrast Fixes */
+[data-theme="midnight"] .cl-formFieldInput,
+[data-theme="graphite"] .cl-formFieldInput,
+[data-theme="forest"] .cl-formFieldInput,
+[data-theme="amoled"] .cl-formFieldInput {
+  background: var(--color-surface-subtle) !important;
+  color: var(--color-text) !important;
+  border-color: var(--color-border) !important;
+}
+[data-theme="midnight"] .cl-formFieldInput::placeholder,
+[data-theme="graphite"] .cl-formFieldInput::placeholder,
+[data-theme="forest"] .cl-formFieldInput::placeholder,
+[data-theme="amoled"] .cl-formFieldInput::placeholder {
+  color: var(--color-text-secondary) !important;
+  opacity: 0.82 !important;
+}
+[data-theme="midnight"] .cl-footer,
+[data-theme="graphite"] .cl-footer,
+[data-theme="forest"] .cl-footer,
+[data-theme="amoled"] .cl-footer,
+[data-theme="midnight"] .cl-footer *,
+[data-theme="graphite"] .cl-footer *,
+[data-theme="forest"] .cl-footer *,
+[data-theme="amoled"] .cl-footer * {
+  color: var(--color-text-secondary) !important;
+}
+[data-theme="midnight"] .cl-socialButtonsBlockButton,
+[data-theme="graphite"] .cl-socialButtonsBlockButton,
+[data-theme="forest"] .cl-socialButtonsBlockButton,
+[data-theme="amoled"] .cl-socialButtonsBlockButton {
+  background: var(--color-surface-subtle) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+/* Pro Admin Console Enhancements */
+.shadcn-admin-dist-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.shadcn-admin-dist-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shadcn-admin-dist-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.shadcn-admin-dist-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  overflow: hidden;
+  display: flex;
+}
+.shadcn-admin-dist-fill-emerald { background: #10b981; height: 100%; }
+.shadcn-admin-dist-fill-amber { background: #f59e0b; height: 100%; }
+.shadcn-admin-dist-fill-rose { background: #ef4444; height: 100%; }
+.shadcn-admin-dist-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.shadcn-admin-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.shadcn-admin-quick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.shadcn-admin-quick-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+}
+.shadcn-admin-quick-card strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.shadcn-admin-quick-card span {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.shadcn-admin-num-input {
+  width: 110px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.shadcn-admin-plan-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.shadcn-admin-plan-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.shadcn-admin-health-badge.is-degraded {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+}
+.shadcn-admin-pulse-dot.is-amber { background: #f59e0b; }
+.shadcn-admin-pulse-dot.is-rose { background: #ef4444; }
+.shadcn-admin-badge.is-amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+.shadcn-admin-badge.is-rose {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+@media (max-width: 1024px) {
+  .shadcn-admin-dist-grid { grid-template-columns: 1fr; }
+  .shadcn-admin-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .shadcn-admin-quick-grid { grid-template-columns: 1fr; }
+  .shadcn-admin-plan-check-grid { grid-template-columns: 1fr; }
+}

@@ -34,17 +34,21 @@ const groups = [
     ],
   },
   {
-    title: "For Owners",
+    title: "For Owners & Tools",
     links: [
       ["Post a property", "/list-property"],
       ["My listings", "/my-listings"],
+      ["Scheduled visits", "/visits"],
       ["My profile", "/profile"],
+      ["Owner & buyer services", "/services"],
+      ["Appearance studio", "/appearance"],
     ],
   },
   {
     title: "Trust & Legal",
     links: [
       ["About Apna Ghar", "/about"],
+      ["Help centre", "/help"],
       ["Trust & safety", "/safety"],
       ["Community guidelines", "/guidelines"],
       ["Contact support", "/contact"],

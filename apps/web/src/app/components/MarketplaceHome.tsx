@@ -33,17 +33,6 @@ const heroSlides = [
   { image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=2560&q=95", eyebrow: "VILLA COLLECTION", title: <>Meet your next<br/><em>favourite place.</em></>, description: "Discover standout villas and homes, browse real listings and connect owner to buyer." },
 ];
 
-const categoryDefaults: Category[] = [
-  { key: "apartment", label: "Flats & Apartments", icon: "▦" },
-  { key: "house", label: "Villas & Houses", icon: "⌂" },
-  { key: "plot", label: "Plots & Land", icon: "▧" },
-  { key: "commercial", label: "Commercial", icon: "▤" },
-  { key: "pg", label: "PG & Co-living", icon: "⌑" },
-  { key: "villa", label: "Luxury Villas", icon: "♧" },
-  { key: "all", label: "All property types", icon: "＋" },
-];
-
-
 function HomeCategoryIcon({ name }: { name: string }) {
   const paths: Record<string, string> = {
     apartment: "M4 21V5l8-3 8 3v16M8 9h2m4 0h2M8 13h2m4 0h2M8 17h2m4 0h2M2 21h20",
@@ -60,6 +49,12 @@ function HomeCategoryIcon({ name }: { name: string }) {
     "new-projects": "M12 2 15 5l4-1 1 4 3 3-3 3-1 4-4-1-3 3-3-3-4 1-1-4-3-3 3-3 1-4 4 1 3-3Zm-3 10 2 2 4-4"
   };
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name] || paths.house || paths.houses}/></svg>;
+}
+
+function isValidImageUrl(url?: string): url is string {
+  if (typeof url !== "string") return false;
+  const trimmed = url.trim();
+  return trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/");
 }
 
 function MarketplaceHomeContent({ isSignedIn, getToken }: { isSignedIn: boolean; getToken: () => Promise<string | null> }) {
@@ -80,13 +75,21 @@ function MarketplaceHomeContent({ isSignedIn, getToken }: { isSignedIn: boolean;
   const [notice, setNotice] = useState("");
   const [retry, setRetry] = useState(0);
   const [categoryOptions, setCategoryOptions] = useState<Category[]>([]);
-  const categories = categoryOptions.length ? categoryOptions : categoryDefaults;
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const categories = categoryOptions;
 
   useEffect(() => {
     const controller = new AbortController();
+    setCategoriesLoading(true);
     void fetchApi("/categories", { signal: controller.signal, headers: { Accept: "application/json" } })
-      .then(async response => { if (!response.ok) throw new Error("Categories unavailable"); const data = await response.json() as Category[]; if (Array.isArray(data) && data.length) setCategoryOptions(data); })
-      .catch(() => {});
+      .then(async response => {
+        if (!response.ok) throw new Error("Categories unavailable");
+        const data = await response.json() as Category[];
+        if (Array.isArray(data)) setCategoryOptions(data);
+      })
+      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setCategoriesLoading(false); });
     return () => controller.abort();
   }, []);
 
@@ -191,17 +194,22 @@ function MarketplaceHomeContent({ isSignedIn, getToken }: { isSignedIn: boolean;
         </div>}
       </div>
       <div className="agh-stitch-stats">
-        <div><span className="agh-stitch-stat-icon agh-handshake-icon material-symbols-outlined" aria-hidden="true">handshake</span><strong>Direct</strong><small>OWNER CONNECTIONS</small></div>
+        <div><span className="agh-stitch-stat-icon agh-handshake-icon material-symbols-outlined" aria-hidden="true">handshake</span><strong>{result ? result.pagination.total : "Live"}</strong><small>PUBLISHED LISTINGS</small></div>
         <div><span className="agh-stitch-stat-rupee" aria-hidden="true">₹0</span><strong>₹0</strong><small>MIDDLEMEN BROKERAGE</small></div>
-        <div><svg className="agh-stitch-stat-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 11 4v8c0 7-5 11-11 14C10 26 5 22 5 15V7l11-4Zm-5 13 4 4 7-8" /></svg><strong>Secure</strong><small>VERIFIED &amp; SAFE</small></div>
-        <div><svg className="agh-stitch-stat-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m18 2-12 17h9l-1 11 12-18h-9l1-10Z" /></svg><strong>Live</strong><small>PROPERTY DISCOVERY</small></div>
+        <div><svg className="agh-stitch-stat-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 11 4v8c0 7-5 11-11 14C10 26 5 22 5 15V7l11-4Zm-5 13 4 4 7-8" /></svg><strong>{categories.length || "Live"}</strong><small>ACTIVE CATEGORIES</small></div>
+        <div><svg className="agh-stitch-stat-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m18 2-12 17h9l-1 11 12-18h-9l1-10Z" /></svg><strong>Direct</strong><small>OWNER CONNECTIONS</small></div>
       </div>
     </section>
 
-
     <section className="agh-home-categories">
       <div className="agh-home-section-heading"><div><span className="agh-home-eyebrow">● &nbsp; DISCOVERY BY ARCHITECTURE</span><h2>Explore Categories</h2></div><a href="/search">All property types <span>↗</span></a></div>
-      <div className="agh-home-category-grid">{categories.filter(item => item.key !== "all").slice(0,6).map(item => <button key={item.key} className={category === item.key ? "selected" : ""} onClick={() => { setCategory(item.key); document.getElementById("agh-live-properties")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><span className="agh-home-category-icon"><HomeCategoryIcon name={item.key}/></span><strong>{item.label}</strong><small>Explore properties <b>→</b></small></button>)}</div>
+      {categoriesLoading ? (
+        <div className="agh-home-category-grid">
+          {Array.from({ length: 6 }, (_, index) => <div key={index} className="agh-home-skeleton" style={{ minHeight: 112 }}><span /><span /></div>)}
+        </div>
+      ) : (
+        <div className="agh-home-category-grid">{categories.filter(item => item.key !== "all").slice(0,6).map(item => <button key={item.key} className={category === item.key ? "selected" : ""} onClick={() => { setCategory(item.key); document.getElementById("agh-live-properties")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><span className="agh-home-category-icon"><HomeCategoryIcon name={item.key}/></span><strong>{item.label}</strong><small>Explore properties <b>→</b></small></button>)}</div>
+      )}
     </section>
 
     <section className="agh-home-listings" id="agh-live-properties">
@@ -210,15 +218,35 @@ function MarketplaceHomeContent({ isSignedIn, getToken }: { isSignedIn: boolean;
       {error && <div className="agh-home-empty" role="alert"><h3>We couldn't load live properties</h3><p>{error}</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
       {loading && <div className="agh-home-property-grid">{Array.from({ length: 4 }, (_, index) => <div className="agh-home-skeleton" key={index}><div /><span /><span /></div>)}</div>}
       {!loading && !error && !result?.items.length && <div className="agh-home-empty"><span>⌂</span><h3>No published properties found</h3><p>Try a different location or category, or be the first to list a property.</p><a href="/list-property">Post a property ↗</a></div>}
-      {!loading && !error && !!result?.items.length && <div className="agh-home-property-grid">{result.items.slice(0,4).map((property,index) => <article className="agh-home-property-card" key={property._id}>
-        <a className={"agh-home-property-image agh-home-property-image-" + (index%4)} href={"/property/" + encodeURIComponent(property.slug || property._id)} ><img className="agh-home-property-photo" src={property.imageUrls?.[0] || undefined} alt={property.title + " property"} loading="lazy" onError={event => { event.currentTarget.style.display = "none"; }} /><span className="agh-home-brokerage-tag">0% BROKERAGE</span><span className="agh-home-sale-tag">{property.listingType === "rent" ? "FOR RENT" : "FOR SALE"}</span><b aria-hidden="true">↗</b><strong>{money(property.priceAmount)}{property.listingType === "rent" ? " / mo" : ""}</strong><small>{property.areaValue} {property.areaUnit}</small></a>
+      {!loading && !error && !!result?.items.length && <div className="agh-home-property-grid">{result.items.slice(0,4).map((property,index) => {
+        const photoUrl = property.imageUrls?.find(isValidImageUrl);
+        const showPhoto = Boolean(photoUrl) && !brokenImages[property._id];
+        return <article className="agh-home-property-card" key={property._id}>
+        <a className={"agh-home-property-image agh-home-property-image-" + (index%4)} href={"/property/" + encodeURIComponent(property.slug || property._id)} >
+          {showPhoto ? (
+            <img
+              className="agh-home-property-photo"
+              src={photoUrl}
+              alt={property.title}
+              loading="lazy"
+              onError={() => setBrokenImages(prev => ({ ...prev, [property._id]: true }))}
+            />
+          ) : (
+            <span className="agh-home-photo-fallback" aria-hidden="true">
+              <HomeCategoryIcon name={property.categoryId || "house"} />
+              <em>{property.location?.city || "Verified Direct Listing"}</em>
+            </span>
+          )}
+          <span className="agh-home-brokerage-tag">0% BROKERAGE</span><span className="agh-home-sale-tag">{property.listingType === "rent" ? "FOR RENT" : "FOR SALE"}</span><b aria-hidden="true">↗</b><strong>{money(property.priceAmount)}{property.listingType === "rent" ? " / mo" : ""}</strong><small>{property.areaValue} {property.areaUnit}</small>
+        </a>
         <div className="agh-home-property-content"><span className="agh-home-verified-label">✓ &nbsp; DIRECT OWNER LISTING</span><h3><a href={"/property/" + encodeURIComponent(property.slug || property._id)}>{property.title}</a></h3><p className="agh-home-property-place">⌖ {[property.location?.locality,property.location?.city,property.location?.state].filter(Boolean).join(", ") || "Location not specified"}</p><div className="agh-home-property-facts"><span>▱ {property.areaValue} {property.areaUnit}</span>{property.bedrooms != null && <span>▦ {property.bedrooms} Beds</span>}{property.bathrooms != null && <span>♧ {property.bathrooms} Baths</span>}</div><div className="agh-home-owner"><span className="agh-home-owner-avatar">{(property.contactName || "O").slice(0,1).toUpperCase()}</span><div><strong>{property.contactName || "Property owner"}</strong><small>Listed on Apna Ghar</small></div><b>Direct</b></div><div className="agh-home-card-actions">{property.contactPhone?.trim() ? <a href={"tel:" + property.contactPhone.replace(/[^+0-9]/g,"")}>☎ &nbsp; Call Owner</a> : <button disabled title="No public phone number provided">Call unavailable</button>}<button onClick={() => void contactOwner(property)} disabled={contactBusy === property._id}>▤ &nbsp; {contactBusy === property._id ? "Opening…" : "Chat"}</button></div></div>
-      </article>)}</div>}
+      </article>;
+      })}</div>}
       <div className="agh-home-results-foot"><span>{result ? result.pagination.total + " published properties" : "Live marketplace inventory"}</span><a href={searchUrl}>Explore all properties →</a></div>
     </section>
 
     <section className="agh-home-benefits">
-      <article><span className="agh-home-benefit-icon green">▣</span><b>ZERO BROKERAGE GUARANTEED</b><h3>Strict 0% Commission</h3><p>Buyers and tenants save an average of ₹2.4 Lakhs in an unbrokered commission on every home purchase.</p><small>✓ &nbsp; Zero Platform Markups</small></article>
+      <article><span className="agh-home-benefit-icon green">▣</span><b>ZERO BROKERAGE GUARANTEED</b><h3>Strict 0% Commission</h3><p>Connect directly with verified property owners without paying middleman brokerage or hidden platform markups.</p><small>✓ &nbsp; Zero Platform Markups</small></article>
       <article><span className="agh-home-benefit-icon blue">♢</span><b>PROPERTY DISCOVERY</b><h3>Clear Property Details</h3><p>Compare the listing information, location, price and available property details before contacting an owner.</p><small>✓ &nbsp; Browse with clarity</small></article>
       <article><span className="agh-home-benefit-icon green">▣</span><b>OWNER CONNECTION</b><h3>Chat with Property Owners</h3><p>Start a conversation with a property owner through your Apna Ghar account and discuss the listing directly.</p><small>✓ &nbsp; Account-based messaging</small></article>
       <article><span className="agh-home-benefit-icon blue">₹</span><b>PROPERTY MANAGEMENT</b><h3>Manage Your Listings</h3><p>Publish your property and manage the details of your listing from your Apna Ghar account.</p><small>✓ &nbsp; Owner listing tools</small></article>
@@ -236,7 +264,7 @@ function MarketplaceHomeContent({ isSignedIn, getToken }: { isSignedIn: boolean;
       <div className="agh-home-footer-brand"><a href="/"><BrandLogo/></a><p>India's next-generation direct marketplace connecting homeowners and buyers without middleman commissions.</p><span>✓ &nbsp; Zero Brokerage Marketplace</span></div>
       <div><strong>Top Real Estate Hubs</strong><a href="/mumbai">Mumbai Metropolitan</a><a href="/bengaluru">Bengaluru Tech Corridors</a><a href="/delhi">Delhi NCR &amp; Gurgaon</a><a href="/hyderabad">Hyderabad Financial District</a><a href="/pune">Pune IT Hub</a></div>
       <div><strong>Explore Properties</strong><a href="/apartments">Ready-to-Move Apartments</a><a href="/houses">Villas &amp; Houses</a><a href="/plots">Gated Community Plots</a><a href="/commercial">Commercial Spaces</a><a href="/pg">PG &amp; Co-living</a></div>
-      <div><strong>Legal &amp; Support</strong><a href="/about">About Apna Ghar</a><a href="/privacy">Privacy Protection</a><a href="/terms">Terms of Discovery</a><a href="/contact">Support &amp; Contact</a></div>
+      <div><strong>Platform &amp; Support</strong><a href="/about">About Apna Ghar</a><a href="/services">Owner &amp; Buyer Services</a><a href="/help">Help Centre</a><a href="/appearance">Appearance Studio</a><a href="/privacy">Privacy Protection</a><a href="/terms">Terms of Discovery</a><a href="/contact">Support &amp; Contact</a></div>
       <div className="agh-home-footer-bottom"><span>© {new Date().getFullYear()} Apna Ghar PropTech. All rights reserved.</span><span>VERIFIED SECURITY &nbsp; ◈ &nbsp; Secure account access</span></div>
     </footer>
 

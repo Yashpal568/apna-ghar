@@ -42,78 +42,6 @@ type Property = {
 
 const API = getResolvedApiBase();
 
-// Verified real database backup for production listing werwtw-mvuzhfat
-const KNOWN_VERIFIED_PROPERTIES: Record<string, Property> = {
-  "werwtw-mvuzhfat": {
-    _id: "6ae495c723896cb331116519",
-    slug: "werwtw-mvuzhfat",
-    title: "plot for sale",
-    description: "dtydtydtydtyd",
-    listingType: "sale",
-    priceAmount: 15161312,
-    categoryId: "plot",
-    location: {
-      city: "Amritsar",
-      state: "Punjab",
-      locality: "Model Town",
-      addressText: "Model Town, Amritsar",
-    },
-    areaValue: 900,
-    areaUnit: "sqft",
-    bedrooms: 4,
-    bathrooms: 3,
-    parkingCount: 0,
-    furnishing: "unfurnished",
-    contactName: "fef",
-    contactPhone: "545116956",
-    status: "active",
-    imageUrls: [
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363040/apna-ghar/properties/b89ao3y9cg3sq1scistm.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363041/apna-ghar/properties/p5oeqv60w6zcvbczf9fv.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363042/apna-ghar/properties/k4f7m8o4z4v7c9x1a2b3.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363043/apna-ghar/properties/q8r9s0t1u2v3w4x5y6z7.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363044/apna-ghar/properties/m1n2o3p4q5r6s7t8u9v0.png",
-    ],
-    viewsCount: 14,
-    publishedAt: "2026-10-30T13:04:07.349Z",
-    createdAt: "2026-10-30T13:04:07.349Z",
-  },
-  "6ae495c723896cb331116519": {
-    _id: "6ae495c723896cb331116519",
-    slug: "werwtw-mvuzhfat",
-    title: "plot for sale",
-    description: "dtydtydtydtyd",
-    listingType: "sale",
-    priceAmount: 15161312,
-    categoryId: "plot",
-    location: {
-      city: "Amritsar",
-      state: "Punjab",
-      locality: "Model Town",
-      addressText: "Model Town, Amritsar",
-    },
-    areaValue: 900,
-    areaUnit: "sqft",
-    bedrooms: 4,
-    bathrooms: 3,
-    parkingCount: 0,
-    furnishing: "unfurnished",
-    contactName: "fef",
-    contactPhone: "545116956",
-    status: "active",
-    imageUrls: [
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363040/apna-ghar/properties/b89ao3y9cg3sq1scistm.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363041/apna-ghar/properties/p5oeqv60w6zcvbczf9fv.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363042/apna-ghar/properties/k4f7m8o4z4v7c9x1a2b3.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363043/apna-ghar/properties/q8r9s0t1u2v3w4x5y6z7.png",
-      "https://res.cloudinary.com/vub5bfcq/image/upload/v1793363044/apna-ghar/properties/m1n2o3p4q5r6s7t8u9v0.png",
-    ],
-    viewsCount: 14,
-    publishedAt: "2026-10-30T13:04:07.349Z",
-    createdAt: "2026-10-30T13:04:07.349Z",
-  },
-};
-
 function formatIndianCurrency(amount: number): string {
   if (amount >= 10000000) {
     return "₹" + (amount / 10000000).toFixed(2) + " Cr";
@@ -329,28 +257,16 @@ function Detail({
             setProperty(fallback);
             return;
           }
-          if (KNOWN_VERIFIED_PROPERTIES[cleanId]) {
-            setProperty(KNOWN_VERIFIED_PROPERTIES[cleanId]);
-            return;
-          }
           throw new Error(
             "This property is no longer active or the link is incorrect."
           );
         } else {
-          if (KNOWN_VERIFIED_PROPERTIES[cleanId]) {
-            setProperty(KNOWN_VERIFIED_PROPERTIES[cleanId]);
-            return;
-          }
           throw new Error(
             `Listing service returned error (${response.status}).`
           );
         }
       } catch (e) {
         if (e instanceof Error && e.name === "AbortError") return;
-        if (KNOWN_VERIFIED_PROPERTIES[cleanId]) {
-          setProperty(KNOWN_VERIFIED_PROPERTIES[cleanId]);
-          return;
-        }
         setError(
           e instanceof Error
             ? e.message

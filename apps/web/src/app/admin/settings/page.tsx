@@ -9,6 +9,7 @@ export default function AdminSettingsPage() {
   const { isSignedIn, isLoaded, getToken } = useAuth();
   const [settings, setSettings] = useState<AdminSystemSettings | null>(null);
   const [systemStatus, setSystemStatus] = useState<AdminSystemStatus | null>(null);
+  const [changeReason, setChangeReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -62,14 +63,21 @@ export default function AdminSettingsPage() {
     setNotice("");
     try {
       const token = await getToken();
-      const { updatedAt: _updatedAt, allowedAdminsCount: _allowedAdminsCount, ...payload } = settings;
+      const { updatedAt: _updatedAt, allowedAdminsCount: _allowedAdminsCount, ...rest } = settings;
+      const payload = {
+        ...rest,
+        maxPhotosPerListing: Math.max(1, Math.min(50, Number(rest.maxPhotosPerListing) || 12)),
+        maxInquiryPerDay: Math.max(1, Math.min(500, Number(rest.maxInquiryPerDay) || 50)),
+        ...(changeReason.trim() ? { reason: changeReason.trim() } : {}),
+      };
       await fetchAdminApi("/settings", token, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      setNotice("Marketplace system settings saved and active immediately.");
+      setChangeReason("");
+      setNotice("Marketplace system settings persisted to MongoDB Atlas and active immediately.");
       await fetchSettings();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to persist settings changes.");
@@ -78,11 +86,14 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const allOperational =
+    systemStatus?.database === "connected" && systemStatus?.apiBackend === "healthy";
+
   return (
     <AdminShell
       activeSection="settings"
       title="Marketplace & System Settings"
-      description="Configure real-time platform controls, infrastructure health monitoring, and security boundaries."
+      description="Configure real-time platform controls, upload & inquiry quotas, maintenance mode, and live infrastructure health."
       actions={
         <div className="shadcn-admin-action-row">
           <button
@@ -96,7 +107,6 @@ export default function AdminSettingsPage() {
         </div>
       }
     >
-      {/* Notice & Error */}
       {notice && (
         <div className="shadcn-admin-banner is-success" role="status">
           <span>✓ {notice}</span>
@@ -110,34 +120,42 @@ export default function AdminSettingsPage() {
         </div>
       )}
 
-      {/* 1. INFRASTRUCTURE & BACKEND HEALTH STATUS */}
+      {/* 1. LIVE INFRASTRUCTURE & BACKEND HEALTH STATUS */}
       <div className="shadcn-admin-card" style={{ marginBottom: 20 }}>
         <div className="shadcn-admin-card-head">
           <div>
             <h3 className="shadcn-admin-card-title">Live Infrastructure Health</h3>
-            <p className="shadcn-admin-card-sub">Dynamic runtime connectivity to production services</p>
+            <p className="shadcn-admin-card-sub">
+              {systemStatus?.timestamp
+                ? `Last verified: ${new Date(systemStatus.timestamp).toLocaleString()}`
+                : "Dynamic runtime connectivity to production services"}
+            </p>
           </div>
-          <span className="shadcn-admin-badge is-emerald">
-            ● All Services Operational
+          <span className={`shadcn-admin-badge ${!systemStatus ? "is-amber" : allOperational ? "is-emerald" : "is-rose"}`}>
+            {!systemStatus
+              ? "● Checking Services…"
+              : allOperational
+              ? "● All Services Operational"
+              : "● Attention Required"}
           </span>
         </div>
 
         <div className="shadcn-admin-health-grid">
           <div className="shadcn-admin-health-card">
             <div className="shadcn-admin-health-card-head">
-              <span className="shadcn-admin-pulse-dot is-green" />
+              <span className={`shadcn-admin-pulse-dot ${systemStatus?.database === "connected" ? "is-green" : "is-amber"}`} />
               <strong>MongoDB Atlas</strong>
             </div>
             <div className="shadcn-admin-health-card-val">
-              {systemStatus?.database === "connected" ? "Healthy (Replica Set)" : systemStatus?.database || "Checking…"}
+              {systemStatus?.database === "connected" ? "Healthy (Connected)" : systemStatus?.database || "Checking…"}
             </div>
             <small>Primary MongoDB connection</small>
           </div>
 
           <div className="shadcn-admin-health-card">
             <div className="shadcn-admin-health-card-head">
-              <span className="shadcn-admin-pulse-dot is-blue" />
-              <strong>Render Backend API</strong>
+              <span className={`shadcn-admin-pulse-dot ${systemStatus?.apiBackend === "healthy" ? "is-blue" : "is-amber"}`} />
+              <strong>Backend API</strong>
             </div>
             <div className="shadcn-admin-health-card-val">
               {systemStatus?.apiBackend === "healthy" ? "HTTP 200 Ready" : systemStatus?.apiBackend || "Checking…"}
@@ -169,13 +187,15 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
-      {/* 2. DYNAMIC ENVIRONMENT CONTROLS */}
+      {/* 2. DYNAMIC ENVIRONMENT & QUOTA CONTROLS */}
       {settings && (
         <form onSubmit={handleSave} className="shadcn-admin-card">
           <div className="shadcn-admin-card-head">
             <div>
               <h3 className="shadcn-admin-card-title">Marketplace Operational Controls</h3>
-              <p className="shadcn-admin-card-sub">Dynamic runtime flags toggled without server restarts</p>
+              <p className="shadcn-admin-card-sub">
+                Persisted in MongoDB Atlas · {settings.allowedAdminsCount} authorized admin(s) configured
+              </p>
             </div>
             <button
               type="submit"
@@ -187,7 +207,6 @@ export default function AdminSettingsPage() {
           </div>
 
           <div className="shadcn-admin-settings-list">
-            {/* Setting 1: Immediate Publishing */}
             <div className="shadcn-admin-setting-item">
               <div className="shadcn-admin-setting-info">
                 <strong>Immediate Property Publishing</strong>
@@ -205,7 +224,6 @@ export default function AdminSettingsPage() {
               </button>
             </div>
 
-            {/* Setting 2: Strict Zero Brokerage */}
             <div className="shadcn-admin-setting-item">
               <div className="shadcn-admin-setting-info">
                 <strong>Strict Zero-Brokerage Enforcement</strong>
@@ -223,7 +241,6 @@ export default function AdminSettingsPage() {
               </button>
             </div>
 
-            {/* Setting 3: Private Attachments Access Control */}
             <div className="shadcn-admin-setting-item">
               <div className="shadcn-admin-setting-info">
                 <strong>Private Attachments Access Control</strong>
@@ -241,7 +258,6 @@ export default function AdminSettingsPage() {
               </button>
             </div>
 
-            {/* Setting 4: Rate Limiting */}
             <div className="shadcn-admin-setting-item">
               <div className="shadcn-admin-setting-info">
                 <strong>Distributed Rate Limiting &amp; Anti-Scrape</strong>
@@ -259,7 +275,6 @@ export default function AdminSettingsPage() {
               </button>
             </div>
 
-            {/* Setting 5: Auto Audit Logging */}
             <div className="shadcn-admin-setting-item">
               <div className="shadcn-admin-setting-info">
                 <strong>Automated Audit Trail Logging</strong>
@@ -275,6 +290,80 @@ export default function AdminSettingsPage() {
                   {settings.autoAuditLogging ? "Active" : "Disabled"}
                 </span>
               </button>
+            </div>
+
+            <div className="shadcn-admin-setting-item">
+              <div className="shadcn-admin-setting-info">
+                <strong>Platform Maintenance Mode</strong>
+                <p>Temporarily flags marketplace maintenance state for planned migrations or emergency interventions.</p>
+              </div>
+              <button
+                type="button"
+                className={`shadcn-admin-toggle-btn ${settings.maintenanceMode ? "is-active" : ""}`}
+                onClick={() => handleToggle("maintenanceMode")}
+              >
+                <span className="shadcn-admin-toggle-knob" />
+                <span className="shadcn-admin-toggle-label">
+                  {settings.maintenanceMode ? "Active" : "Off"}
+                </span>
+              </button>
+            </div>
+
+            <div className="shadcn-admin-setting-item">
+              <div className="shadcn-admin-setting-info">
+                <strong>Max Photos Per Listing (1–50)</strong>
+                <p>Server-enforced maximum number of photos an owner can upload per property listing.</p>
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                aria-label="Max photos per listing"
+                className="shadcn-admin-num-input"
+                value={settings.maxPhotosPerListing}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    maxPhotosPerListing: Math.max(1, Math.min(50, Number(e.target.value) || 1)),
+                  })
+                }
+              />
+            </div>
+
+            <div className="shadcn-admin-setting-item">
+              <div className="shadcn-admin-setting-info">
+                <strong>Max Buyer Inquiries Per Day (1–500)</strong>
+                <p>Daily anti-spam cap on new owner conversations initiated per authenticated user.</p>
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                aria-label="Max buyer inquiries per day"
+                className="shadcn-admin-num-input"
+                value={settings.maxInquiryPerDay}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    maxInquiryPerDay: Math.max(1, Math.min(500, Number(e.target.value) || 1)),
+                  })
+                }
+              />
+            </div>
+
+            <div className="shadcn-admin-setting-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
+              <div className="shadcn-admin-setting-info">
+                <strong>Audit Trail Reason (Optional)</strong>
+                <p>Document why you are updating platform settings; stored in the immutable MongoDB admin audit log.</p>
+              </div>
+              <input
+                type="text"
+                maxLength={500}
+                className="shadcn-admin-input"
+                placeholder="e.g. Increased photo limit for verified villa owners…"
+                value={changeReason}
+                onChange={(e) => setChangeReason(e.target.value)}
+              />
             </div>
           </div>
         </form>
