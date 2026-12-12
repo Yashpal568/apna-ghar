@@ -58,9 +58,26 @@ describe('AdminAuthGuard', () => {
     request.headers.authorization = 'Bearer db-admin';
     get.mockImplementation((key: string) => (key === 'CLERK_SECRET_KEY' ? 'sk_test_configured' : ''));
     (verifyToken as jest.Mock).mockResolvedValue({ sub: 'user_db_admin' });
-    usersService.findByClerkUserId.mockResolvedValue({ role: 'ADMIN' });
+    usersService.findByClerkUserId.mockResolvedValue({ role: 'ADMIN', accountStatus: 'active' });
 
     await expect(guard.canActivate(context())).resolves.toBe(true);
     expect(request.authUserId).toBe('user_db_admin');
+  });
+
+  it('rejects a suspended allowlisted admin with 403 Forbidden', async () => {
+    request.headers.authorization = 'Bearer suspended-allowlist-admin';
+    (verifyToken as jest.Mock).mockResolvedValue({ sub: 'user_admin' });
+    usersService.findByClerkUserId.mockResolvedValue({ role: 'ADMIN', accountStatus: 'suspended' });
+
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects a suspended database-role admin with 403 Forbidden', async () => {
+    request.headers.authorization = 'Bearer suspended-db-admin';
+    get.mockImplementation((key: string) => (key === 'CLERK_SECRET_KEY' ? 'sk_test_configured' : ''));
+    (verifyToken as jest.Mock).mockResolvedValue({ sub: 'user_db_admin' });
+    usersService.findByClerkUserId.mockResolvedValue({ role: 'ADMIN', accountStatus: 'suspended' });
+
+    await expect(guard.canActivate(context())).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

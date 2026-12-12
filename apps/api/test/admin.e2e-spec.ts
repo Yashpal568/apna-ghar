@@ -392,4 +392,38 @@ describe('Admin Module Endpoints (e2e)', () => {
     expect(injectedSettings.status).toBe(400);
     expect(injectedPlan.status).toBe(400);
   });
+
+  it('Security: Rejects client-supplied updatedAt of object, array, number, or string type with 400', async () => {
+    const headers = { Authorization: 'Bearer valid_admin_token', 'Content-Type': 'application/json' };
+    for (const badValue of [{ $gt: '' }, ['2026-01-01'], 1234567890, '2026-01-01T00:00:00.000Z']) {
+      const res = await fetch(`${await app.getUrl()}/api/v1/admin/settings`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ maintenanceMode: true, updatedAt: badValue }),
+      });
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it('16. POST /admin/settings, POST /admin/plans, and PATCH /admin/plans/:planId work for authorized admin', async () => {
+    const headers = { Authorization: 'Bearer valid_admin_token', 'Content-Type': 'application/json' };
+    const postSettings = await fetch(`${await app.getUrl()}/api/v1/admin/settings`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ maintenanceMode: false }),
+    });
+    const postPlans = await fetch(`${await app.getUrl()}/api/v1/admin/plans`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ planId: 'free-community', updates: { status: 'active' } }),
+    });
+    const patchPlanById = await fetch(`${await app.getUrl()}/api/v1/admin/plans/free-community`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ status: 'active' }),
+    });
+    expect(postSettings.status).toBe(201);
+    expect(postPlans.status).toBe(201);
+    expect(patchPlanById.status).toBe(200);
+  });
 });

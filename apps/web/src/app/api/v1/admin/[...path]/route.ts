@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getResolvedApiBase } from "../../../../utils/api";
+import { buildSafeAdminUpstreamUrl } from "../../../../admin/lib/adminProxyPath";
 
 const API_BASE = getResolvedApiBase();
 
@@ -13,16 +14,8 @@ type RouteContext = {
   params: Promise<{ path: string[] }>;
 };
 
-function buildUpstreamUrl(pathParts: string[], search: string): string {
-  // Bridge /admin/reports -> /property-reports/admin (still protected by AdminAuthGuard upstream)
-  if (pathParts[0] === "reports") {
-    const subPath = pathParts.slice(1).join("/");
-    return subPath
-      ? `${API_BASE}/property-reports/admin/${subPath}${search}`
-      : `${API_BASE}/property-reports/admin${search}`;
-  }
-  const path = pathParts.join("/");
-  return `${API_BASE}/admin/${path}${search}`;
+function buildUpstreamUrl(pathParts: string[], search: string): string | null {
+  return buildSafeAdminUpstreamUrl(API_BASE, pathParts, search);
 }
 
 async function forward(request: NextRequest, resolvedParams: { path?: string[] }) {
@@ -39,6 +32,12 @@ async function forward(request: NextRequest, resolvedParams: { path?: string[] }
   }
 
   const url = buildUpstreamUrl(pathParts, request.nextUrl.search);
+  if (!url) {
+    return NextResponse.json(
+      { message: "Invalid admin API path." },
+      { status: 400, headers: privateHeaders }
+    );
+  }
 
   const headers: Record<string, string> = {
     Accept: "application/json",

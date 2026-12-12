@@ -62,10 +62,11 @@ export default function AdminSettingsPage() {
     setNotice("");
     try {
       const token = await getToken();
+      const { updatedAt: _updatedAt, allowedAdminsCount: _allowedAdminsCount, ...payload } = settings;
       await fetchAdminApi("/settings", token, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(payload),
       });
 
       setNotice("Marketplace system settings saved and active immediately.");

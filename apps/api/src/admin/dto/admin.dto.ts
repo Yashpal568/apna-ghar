@@ -198,17 +198,6 @@ export class UpdatePlatformSettingsDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
-
-  @IsOptional()
-  @Transform(({ value }) => value)
-  updatedAt?: string;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(1000)
-  allowedAdminsCount?: number;
 }
 
 export class PlanFeaturesUpdateDto {

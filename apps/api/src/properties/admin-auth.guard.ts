@@ -40,14 +40,12 @@ export class AdminAuthGuard extends ClerkAuthGuard {
       .filter(Boolean);
     const allowlist = Array.from(new Set([...configuredAllowlist, ...defaultAdmins]));
 
-    let isAdmin = allowlist.includes(userId);
-    if (!isAdmin && this.usersService) {
-      const profile = await this.usersService.findByClerkUserId(userId);
-      if (profile?.role === 'ADMIN') {
-        isAdmin = true;
-      }
+    const profile = this.usersService ? await this.usersService.findByClerkUserId(userId) : null;
+    if (profile?.accountStatus === 'suspended') {
+      throw new ForbiddenException('This account is suspended and cannot perform admin operations.');
     }
 
+    const isAdmin = allowlist.includes(userId) || profile?.role === 'ADMIN';
     if (!isAdmin) {
       throw new ForbiddenException('This account is not authorized for admin operations.');
     }

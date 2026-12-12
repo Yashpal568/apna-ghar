@@ -27,7 +27,7 @@ describe('AdminService', () => {
     findOneAndUpdate: jest.Mock;
   };
   let plansModel: {
-    countDocuments: jest.Mock;
+    distinct: jest.Mock;
     updateOne: jest.Mock;
     find: jest.Mock;
     findOne: jest.Mock;
@@ -70,7 +70,7 @@ describe('AdminService', () => {
       findOneAndUpdate: jest.fn(),
     };
     plansModel = {
-      countDocuments: jest.fn(),
+      distinct: jest.fn(),
       updateOne: jest.fn().mockResolvedValue({ acknowledged: true }),
       find: jest.fn(),
       findOne: jest.fn(),
@@ -274,11 +274,17 @@ describe('AdminService', () => {
         maxInquiryPerDay: 40,
         updatedAt: new Date('2026-12-01T00:00:00.000Z'),
       };
-      settingsModel.findOne.mockReturnValue({
+      settingsModel.findOneAndUpdate.mockReturnValue({
         select: () => ({ lean: () => ({ exec: async () => savedDoc }) }),
       });
 
       const result = await service.getSettings();
+      expect(settingsModel.findOneAndUpdate).toHaveBeenCalledWith(
+        { key: 'default' },
+        expect.objectContaining({ $setOnInsert: expect.objectContaining({ key: 'default' }) }),
+        expect.objectContaining({ upsert: true, new: true }),
+      );
+      expect(settingsModel.create).not.toHaveBeenCalled();
       expect(result.success).toBe(true);
       expect(result.settings.maxPhotosPerListing).toBe(12);
       expect(result.systemStatus.database).toBe('connected');
@@ -286,6 +292,29 @@ describe('AdminService', () => {
       expect(result.systemStatus.mediaStorage).toBe('configured');
       expect(JSON.stringify(result)).not.toContain('sk_test_dummy');
       expect(JSON.stringify(result)).not.toContain('secret');
+    });
+
+    it('handles concurrent getSettings calls atomically via upsert', async () => {
+      const savedDoc = {
+        key: 'default',
+        immediatePublishing: true,
+        strictZeroBrokerage: true,
+        privateAttachmentsEnforced: true,
+        rateLimitEnabled: true,
+        autoAuditLogging: true,
+        maintenanceMode: false,
+        maxPhotosPerListing: 15,
+        maxInquiryPerDay: 50,
+        updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+      };
+      settingsModel.findOneAndUpdate.mockReturnValue({
+        select: () => ({ lean: () => ({ exec: async () => savedDoc }) }),
+      });
+
+      const [r1, r2] = await Promise.all([service.getSettings(), service.getSettings()]);
+      expect(r1.settings.maxPhotosPerListing).toBe(15);
+      expect(r2.settings.maxPhotosPerListing).toBe(15);
+      expect(settingsModel.create).not.toHaveBeenCalled();
     });
 
     it('persists settings updates and records an immutable audit log', async () => {
@@ -343,7 +372,7 @@ describe('AdminService', () => {
 
   describe('Monetization Plans', () => {
     it('seeds default plans when empty and returns serialized list', async () => {
-      plansModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(0) });
+      plansModel.distinct.mockReturnValue({ exec: jest.fn().mockResolvedValue([]) });
       plansModel.find.mockReturnValue({
         sort: () => ({
           select: () => ({
@@ -380,6 +409,31 @@ describe('AdminService', () => {
       expect(result.monetizationPolicy.commissionFee).toBe(0);
     });
 
+    it('backfills only missing default plans without overwriting existing customized plans', async () => {
+      plansModel.distinct.mockReturnValue({ exec: jest.fn().mockResolvedValue(['free-community']) });
+      plansModel.find.mockReturnValue({
+        sort: () => ({ select: () => ({ lean: () => ({ exec: async () => [] }) }) }),
+      });
+
+      await service.listPlans();
+      expect(plansModel.updateOne).toHaveBeenCalledTimes(2);
+      expect(plansModel.updateOne).not.toHaveBeenCalledWith(
+        { planId: 'free-community' },
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(plansModel.updateOne).toHaveBeenCalledWith(
+        { planId: 'verified-boost' },
+        expect.objectContaining({ $setOnInsert: expect.objectContaining({ planId: 'verified-boost' }) }),
+        { upsert: true },
+      );
+      expect(plansModel.updateOne).toHaveBeenCalledWith(
+        { planId: 'builder-portfolio' },
+        expect.objectContaining({ $setOnInsert: expect.objectContaining({ planId: 'builder-portfolio' }) }),
+        { upsert: true },
+      );
+    });
+
     it('updates plan status and records plan_update audit log', async () => {
       const mockPlan = {
         planId: 'verified-boost',
@@ -403,7 +457,9 @@ describe('AdminService', () => {
           return { ...this };
         },
       };
-      plansModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(3) });
+      plansModel.distinct.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(['free-community', 'verified-boost', 'builder-portfolio']),
+      });
       plansModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(mockPlan) });
       plansModel.find.mockReturnValue({
         sort: () => ({ select: () => ({ lean: () => ({ exec: async () => [mockPlan] }) }) }),
@@ -428,7 +484,9 @@ describe('AdminService', () => {
     });
 
     it('throws NotFoundException when updating a nonexistent plan', async () => {
-      plansModel.countDocuments.mockReturnValue({ exec: jest.fn().mockResolvedValue(3) });
+      plansModel.distinct.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(['free-community', 'verified-boost', 'builder-portfolio']),
+      });
       plansModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
 
       await expect(

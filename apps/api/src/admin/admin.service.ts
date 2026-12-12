@@ -345,13 +345,19 @@ export class AdminService {
   }
 
   async getSettings() {
-    const existing = await this.settingsModel
-      .findOne({ key: 'default' })
+    const settings = await this.settingsModel
+      .findOneAndUpdate(
+        { key: 'default' },
+        { $setOnInsert: DEFAULT_SETTINGS },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      )
       .select('-__v -_id')
       .lean<PlatformSettings>()
       .exec();
 
-    const settings: PlatformSettings = existing ?? (await this.settingsModel.create(DEFAULT_SETTINGS)).toObject();
+    if (!settings) {
+      throw new Error('Failed to initialize platform settings.');
+    }
 
     const envAdmins = (this.config?.get<string>('ADMIN_CLERK_USER_IDS') || '')
       .split(',')
@@ -462,10 +468,14 @@ export class AdminService {
   }
 
   private async ensureDefaultPlans() {
-    const existingCount = await this.plansModel.countDocuments().exec();
-    if (existingCount > 0) return;
+    const defaultIds = DEFAULT_PLANS.map((plan) => plan.planId);
+    const existingIds = await this.plansModel.distinct('planId', { planId: { $in: defaultIds } }).exec();
+    const existingSet = new Set(existingIds);
+    const missingPlans = DEFAULT_PLANS.filter((plan) => !existingSet.has(plan.planId));
+    if (missingPlans.length === 0) return;
+
     await Promise.all(
-      DEFAULT_PLANS.map((plan) =>
+      missingPlans.map((plan) =>
         this.plansModel.updateOne(
           { planId: plan.planId },
           { $setOnInsert: plan },
