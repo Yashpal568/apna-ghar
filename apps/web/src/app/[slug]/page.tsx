@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import PropertySearchResults from "../components/PropertySearchResults";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
+import TrustLegalLayout, { type TrustPageConfig } from "../components/TrustLegalLayout";
 import {
   SITE_URL,
   SITE_NAME,
@@ -18,132 +19,464 @@ type DynamicPageProps = {
   params: Promise<{ slug?: string }> | { slug?: string };
 };
 
-const INFO_PAGES: Record<
-  string,
-  {
-    title: string;
-    eyebrow: string;
-    intro: string;
-    canonicalPath: string;
-    sections: { heading: string; body: string }[];
-  }
-> = {
-  about: {
-    title: "A more thoughtful way to find home.",
-    eyebrow: "ABOUT APNA GHAR",
-    intro:
-      "Apna Ghar is India's direct real-estate marketplace connecting homeowners and buyers without middleman commissions.",
-    canonicalPath: "/about",
-    sections: [
-      {
-        heading: "Built around better decisions",
-        body: "We want buyers, renters and property owners to understand the details that matter before they take the next step. Transparent pricing, clear specifications and uncompromised privacy.",
-      },
-      {
-        heading: "Zero Brokerage Guarantee",
-        body: "Traditional real estate transactions burden consumers with high broker fees. Apna Ghar eliminates unnecessary broker commissions, saving buyers and tenants significant amounts on every property deal.",
-      },
-      {
-        heading: "A note about this preview",
-        body: "This deployment reflects active Milestone M2-M5 capabilities. All features connect to authentic backend contracts and MongoDB persistence.",
-      },
-    ],
-  },
-  safety: {
-    title: "Take your time. Check the details.",
-    eyebrow: "TRUST & SAFETY",
-    intro: "Sensible precautions to make safe, transparent real estate decisions directly with verified owners.",
-    canonicalPath: "/safety",
-    sections: [
-      {
-        heading: "Before you pay",
-        body: "Visit the property where possible, verify ownership and documents independently, and do not transfer deposits without a written agreement.",
-      },
-      {
-        heading: "Keep your account safe",
-        body: "Never share OTPs, passwords or sensitive banking credentials. Keep written records of important agreements and conversation history.",
-      },
-      {
-        heading: "Reporting on Apna Ghar",
-        body: "Report any inaccurate listing or suspicious profile immediately using the in-app messaging or safety support contacts.",
-      },
-    ],
-  },
-  guidelines: {
-    title: "Community Guidelines & Trust Framework",
-    eyebrow: "GUIDELINES",
-    intro: "Principles for respectful, honest, and direct property negotiations between owners and seekers.",
-    canonicalPath: "/guidelines",
-    sections: [
-      {
-        heading: "Honest Representation",
-        body: "Listings must accurately reflect the property's physical condition, dimensions, and legal status.",
-      },
-      {
-        heading: "Direct Communication",
-        body: "Parties communicate directly with mutual respect and without third-party solicitation.",
-      },
-    ],
-  },
+const INFO_PAGES: Record<string, TrustPageConfig> = {
   privacy: {
-    title: "Your information deserves care.",
+    slug: "privacy",
     eyebrow: "PRIVACY POLICY",
-    intro: "We protect your identity, contact preferences, and private peer-to-peer negotiations.",
+    title: "Your privacy is built into every interaction.",
+    intro:
+      "Apna Ghar is designed around data minimization, authenticated account security, and strictly private peer-to-peer property conversations. This policy explains what information we collect, how we safeguard it, and the control you retain at every step.",
+    updatedLabel: "Last updated: December 2026",
+    jurisdictionLabel: "India · DPDP Aligned",
+    readingTime: "4 min read",
     canonicalPath: "/privacy",
-    sections: [
+    highlights: [
       {
-        heading: "Account-Based Privacy",
-        body: "Your email address and personal identity remain secure behind Clerk authentication. Contact numbers are displayed only when you explicitly choose to share them.",
+        icon: "🔒",
+        title: "Clerk-Verified Identity",
+        detail: "Passwords and session tokens are protected by Clerk enterprise authentication — never stored in plain text.",
       },
       {
-        heading: "Direct Owner Conversations",
-        body: "Negotiations and offers in Apna Ghar are strictly private between participants. No unauthorized third party can inspect your conversation history.",
+        icon: "💬",
+        title: "Private Owner Chats",
+        detail: "Offers, visit schedules, and floorplan attachments stay strictly between conversation participants.",
       },
       {
-        heading: "Data Minimization",
-        body: "We only collect data necessary to provide authentic property discovery and direct owner communication.",
+        icon: "🚫",
+        title: "Zero Broker Lead Selling",
+        detail: "We never sell, rent, or auction your phone number or search history to third-party brokers or call centres.",
       },
     ],
+    sections: [
+      {
+        id: "information-we-collect",
+        number: "01",
+        heading: "Information We Collect",
+        summary:
+          "We collect only the information required to operate a safe, verified direct-owner property marketplace and deliver real-time search, messaging, and visit scheduling.",
+        points: [
+          "Account & identity details provided through Clerk authentication (name, primary email address, profile photo, and session metadata).",
+          "Optional profile preferences you choose to save (preferred city, phone number, and buyer/owner bio).",
+          "Property listing records you publish (title, price, specifications, locality, photos, and optional public contact details).",
+          "Direct conversation messages, structured price offers, and scheduled property visit records stored securely in MongoDB Atlas.",
+        ],
+      },
+      {
+        id: "how-we-use-data",
+        number: "02",
+        heading: "How We Use Your Information",
+        summary:
+          "Every data point powers a concrete user-facing capability — never hidden advertising profiles or cold-call brokerage lists.",
+        points: [
+          "Display accurate, live property listings and connect interested buyers or tenants directly with verified property owners.",
+          "Enable real-time conversations, offer responses, saved shortlists, and visit request status updates.",
+          "Enforce platform safety controls, rate limits, moderation queues, and immutable admin audit trails against spam or fraud.",
+          "Provide responsive technical support when you reach out through Help Centre or account recovery.",
+        ],
+      },
+      {
+        id: "contact-visibility",
+        number: "03",
+        heading: "Contact Number & Media Privacy",
+        summary:
+          "You control what contact details appear publicly on your listings and who can view private transaction documents.",
+        points: [
+          "Your email address is never exposed publicly on property listing pages.",
+          "Phone numbers are displayed on a listing only when an owner explicitly enters a contact number during listing creation.",
+          "Private attachments shared inside Messages (agreements, floorplans, IDs) use authenticated access checks so only authorized participants can view them.",
+        ],
+        callout: {
+          label: "Zero Cold-Call Promise",
+          text: "Apna Ghar does not syndicate your phone number to broker aggregators or telemarketing networks.",
+          tone: "emerald",
+        },
+      },
+      {
+        id: "cookies-local-storage",
+        number: "04",
+        heading: "Cookies & Device Preferences",
+        summary:
+          "We use essential cookies and lightweight local browser storage solely to keep your session secure and preserve your UI preferences.",
+        points: [
+          "Essential Clerk authentication cookies maintain signed-in sessions across protected routes (/messages, /visits, /my-listings, /list-property).",
+          "Local storage remembers your selected 5-theme appearance (Light, Midnight, Graphite, Forest, AMOLED, or System) and guest Saved Homes shortlist.",
+        ],
+      },
+      {
+        id: "data-retention-rights",
+        number: "05",
+        heading: "Your Rights, Retention & Deletion",
+        summary:
+          "You remain in control of your personal records and published listings at all times.",
+        points: [
+          "Edit or hide your active property listings anytime from My Listings (/my-listings).",
+          "Update your display name, city, and notification preferences directly in Profile (/profile).",
+          "Request account deletion or a copy of your stored records by contacting our support desk via Help Centre (/help).",
+        ],
+      },
+    ],
+    ctaPrimary: { label: "Explore Verified Properties ↗", href: "/search" },
+    ctaSecondary: { label: "Manage Your Profile", href: "/profile" },
   },
+
   terms: {
-    title: "Clear, transparent platform terms.",
+    slug: "terms",
     eyebrow: "TERMS OF USE",
-    intro: "Apna Ghar connects property owners and buyers/tenants directly with 0% brokerage.",
+    title: "Clear, fair terms built for direct property deals.",
+    intro:
+      "By accessing or using Apna Ghar, you agree to these Terms of Use. They establish a transparent, zero-brokerage marketplace where verified owners and home seekers connect directly with mutual accountability.",
+    updatedLabel: "Last updated: December 2026",
+    jurisdictionLabel: "Governing Law: India",
+    readingTime: "5 min read",
     canonicalPath: "/terms",
-    sections: [
+    highlights: [
       {
-        heading: "Direct Owner Platform",
-        body: "Listings on Apna Ghar are published directly by property owners or authorized representatives. Users agree to provide truthful, lawful, and accurate property details.",
+        icon: "₹0",
+        title: "Strict 0% Brokerage",
+        detail: "Apna Ghar charges zero commission on direct owner-to-buyer or owner-to-tenant transactions.",
       },
       {
-        heading: "Zero Middleman Brokerage",
-        body: "Apna Ghar does not charge commissions or broker fees on standard transactions. Both parties negotiate directly and finalize terms independently.",
+        icon: "✓",
+        title: "Direct Owner Listings",
+        detail: "Properties must be published by genuine owners or legally authorized representatives with truthful details.",
       },
       {
-        heading: "Verification & Due Diligence",
-        body: "While Apna Ghar provides authenticated accounts and honest specifications, buyers and tenants are advised to conduct independent physical visits and title document verification.",
+        icon: "⚖️",
+        title: "Independent Due Diligence",
+        detail: "Buyers and tenants verify physical property condition and legal title independently before executing agreements.",
       },
     ],
+    sections: [
+      {
+        id: "platform-role",
+        number: "01",
+        heading: "Marketplace Role & Eligibility",
+        summary:
+          "Apna Ghar is an online real-estate discovery and communication platform connecting property owners directly with prospective buyers and tenants.",
+        points: [
+          "You must be at least 18 years old and legally capable of entering into binding contracts under Indian law to publish listings or negotiate deals.",
+          "Apna Ghar is not a real-estate broker, escrow agent, legal advisor, or party to any sale deed, lease, or deposit agreement.",
+          "All negotiations, site visits, pricing agreements, and legal registrations occur directly between the listing owner and seeker.",
+        ],
+      },
+      {
+        id: "zero-brokerage-policy",
+        number: "02",
+        heading: "Zero-Brokerage Commitment",
+        summary:
+          "Our core marketplace promise is eliminating middleman brokerage markups across residential and commercial discovery.",
+        points: [
+          "Brokers, commission agents, and third-party lead harvesters are prohibited from posing as direct property owners.",
+          "Listings requesting brokerage fees, hidden visitation charges, or commission percentages are subject to immediate removal.",
+        ],
+        callout: {
+          label: "Enforcement Notice",
+          text: "Accounts repeatedly posting brokered inventory or soliciting commission fees may be permanently suspended with full audit logging.",
+          tone: "amber",
+        },
+      },
+      {
+        id: "listing-standards",
+        number: "03",
+        heading: "Listing Accuracy & Owner Responsibilities",
+        summary:
+          "Owners are solely responsible for the accuracy, legality, and currency of every listing they publish.",
+        points: [
+          "Provide accurate pricing, carpet/built-up area, bedroom/bathroom counts, locality, and furnishing status.",
+          "Upload only authentic photographs or media you own or have permission to publish.",
+          "Promptly hide or mark listings unavailable once a property is sold or leased.",
+        ],
+      },
+      {
+        id: "due-diligence",
+        number: "04",
+        heading: "Verification & Independent Due Diligence",
+        summary:
+          "While Apna Ghar enforces authenticated accounts and moderation workflows, online listings are not a substitute for legal verification.",
+        points: [
+          "Always inspect the physical property in person before paying any booking amount or security deposit.",
+          "Independently verify ownership title deeds, encumbrance certificates, RERA registration (where applicable), and society NOCs.",
+          "Execute written sale agreements or registered rent agreements before transferring funds.",
+        ],
+      },
+      {
+        id: "moderation-suspension",
+        number: "05",
+        heading: "Moderation, Safety Reports & Account Action",
+        summary:
+          "To protect community trust, Apna Ghar reserves the right to review reported listings and enforce platform rules.",
+        points: [
+          "Any user may flag misleading, duplicate, inappropriate, or fraudulent listings using the Safety Report flow.",
+          "Administrators may hide, remove, or suspend accounts that violate these Terms or pose safety risks, with all interventions logged in our audit trail.",
+        ],
+      },
+    ],
+    ctaPrimary: { label: "Browse Live Properties ↗", href: "/search" },
+    ctaSecondary: { label: "Read Community Guidelines", href: "/guidelines" },
   },
-  contact: {
-    title: "We're here to help you find your way home.",
-    eyebrow: "CONTACT & SUPPORT",
-    intro: "Questions, feedback, or need help with a listing? Connect with our direct support team.",
-    canonicalPath: "/contact",
-    sections: [
+
+  guidelines: {
+    slug: "guidelines",
+    eyebrow: "COMMUNITY GUIDELINES",
+    title: "Community Guidelines & Trust Framework",
+    intro:
+      "Apna Ghar thrives when homeowners, buyers, and tenants interact with honesty, clarity, and mutual respect. These standards define how our community lists properties, negotiates offers, and conducts safe visits.",
+    updatedLabel: "Last updated: December 2026",
+    jurisdictionLabel: "Applies to All Members",
+    readingTime: "4 min read",
+    canonicalPath: "/guidelines",
+    highlights: [
       {
-        heading: "Direct Messaging",
-        body: "Signed-in users can reach our support team or converse with property owners anytime via the in-app Messages tab.",
+        icon: "🏡",
+        title: "Honest Representation",
+        detail: "Every listing must accurately represent physical condition, area, pricing, and legal availability.",
       },
       {
-        heading: "Email & Support Desk",
-        body: "Reach our community and technical support desk directly. We respond within 24 hours on all business days.",
+        icon: "🤝",
+        title: "Respectful Negotiation",
+        detail: "Direct conversations and offers must stay professional, courteous, and free from harassment.",
       },
       {
-        heading: "Report Listing Violations",
-        body: "If you encounter misleading photos, incorrect pricing or suspicious conduct, flag the property or message our trust and safety desk.",
+        icon: "🛡️",
+        title: "Zero Tolerance for Scams",
+        detail: "Fake listings, advance-fee fraud, or impersonation result in immediate account removal.",
       },
     ],
+    sections: [
+      {
+        id: "honest-representation",
+        number: "01",
+        heading: "Honest & Accurate Property Representation",
+        summary:
+          "Clear, truthful listings save everyone time and build immediate confidence between owners and seekers.",
+        points: [
+          "Use real, recent photos of the actual property — avoid misleading stock renders unless clearly disclosed for under-construction units.",
+          "State the genuine asking price or monthly rent transparently without hidden maintenance surprises.",
+          "Accurately specify carpet/super built-up area, furnishing level, floor details, and locality.",
+        ],
+      },
+      {
+        id: "direct-communication",
+        number: "02",
+        heading: "Direct & Respectful Communication",
+        summary:
+          "Direct owner-to-seeker messaging eliminates middleman distortion — keep every conversation constructive.",
+        points: [
+          "Use Apna Ghar Messages (/messages) to ask clear questions, submit realistic offers, and confirm visit timings.",
+          "Abusive language, discriminatory remarks, spam links, or repeated unsolicited messages are strictly prohibited.",
+          "Respect owner response times and notify promptly if you need to reschedule or cancel a confirmed property visit.",
+        ],
+      },
+      {
+        id: "no-broker-solicitation",
+        number: "03",
+        heading: "No Broker Poaching or Third-Party Solicitation",
+        summary:
+          "Apna Ghar is built to protect owners from unsolicited broker calls and protect buyers from commission markups.",
+        points: [
+          "Do not contact owners on Apna Ghar to pitch brokerage services, paid lead packages, or competing portals.",
+          "Do not scrape or republish owner phone numbers or property photos without explicit written consent.",
+        ],
+        callout: {
+          label: "Keep It Direct",
+          text: "If someone contacts you demanding a brokerage fee on an Apna Ghar listing, flag the listing or contact Trust & Safety immediately.",
+          tone: "blue",
+        },
+      },
+      {
+        id: "safe-site-visits",
+        number: "04",
+        heading: "Site Visit Etiquette & Transparency",
+        summary:
+          "Use Apna Ghar Visits (/visits) to keep visit dates, times, and confirmation statuses documented in one place.",
+        points: [
+          "Schedule visits during daylight hours and confirm attendance before travelling.",
+          "Owners should ensure the property is accessible and safe to inspect at the agreed slot.",
+          "Never demand or pay a 'gate pass' or 'visit fee' just to inspect a residential property.",
+        ],
+      },
+      {
+        id: "reporting-enforcement",
+        number: "05",
+        heading: "Reporting Violations & Fair Enforcement",
+        summary:
+          "Every member helps keep the marketplace clean and dependable.",
+        points: [
+          "Report inaccurate pricing, duplicate posts, or suspicious conduct directly from any property page.",
+          "Our moderation team reviews open reports promptly and takes proportional action — from listing edits to permanent suspension.",
+        ],
+      },
+    ],
+    ctaPrimary: { label: "Explore Verified Properties ↗", href: "/search" },
+    ctaSecondary: { label: "Read Trust & Safety Guide", href: "/safety" },
+  },
+
+  safety: {
+    slug: "safety",
+    eyebrow: "TRUST & SAFETY",
+    title: "Take your time. Verify every detail safely.",
+    intro:
+      "Buying or renting a home is a major milestone. Follow this practical verification and fraud-prevention checklist to inspect properties, verify ownership, and close deals directly with complete peace of mind.",
+    updatedLabel: "Last updated: December 2026",
+    jurisdictionLabel: "Buyer & Owner Safety Guide",
+    readingTime: "4 min read",
+    canonicalPath: "/safety",
+    highlights: [
+      {
+        icon: "💳",
+        title: "Never Pay Before Visiting",
+        detail: "Never transfer token money, deposits, or 'visiting charges' before physically inspecting the property.",
+      },
+      {
+        icon: "📄",
+        title: "Verify Ownership Papers",
+        detail: "Check title deed, latest electricity/property tax bill, society NOC, and RERA registration.",
+      },
+      {
+        icon: "🔐",
+        title: "Protect OTPs & Banking",
+        detail: "Apna Ghar will never ask for your UPI PIN, bank OTP, or account password over call or chat.",
+      },
+    ],
+    sections: [
+      {
+        id: "before-you-pay",
+        number: "01",
+        heading: "Before You Pay Any Deposit or Token",
+        summary:
+          "Genuine property owners welcome physical visits and transparent documentation — pressure to pay urgently is the #1 scam signal.",
+        points: [
+          "Always visit the property in person (or via a trusted family member) before sending any booking amount.",
+          "Insist on a written receipt and signed agreement specifying exact refund terms before transferring token money.",
+          "Avoid paying cash to unverified third parties; prefer traceable bank transfers directly to the verified owner's account.",
+        ],
+        callout: {
+          label: "Red Flag Alert",
+          text: "Walk away immediately if someone claims to be 'out of station' and asks for an advance 'gate pass', 'security card', or 'refundable visit fee' via QR code.",
+          tone: "amber",
+        },
+      },
+      {
+        id: "document-checklist",
+        number: "02",
+        heading: "Property & Ownership Verification Checklist",
+        summary:
+          "Confirm legal clarity early so there are zero surprises at registration or move-in.",
+        points: [
+          "Match the owner's government ID with the registered Sale Deed, Registry, or latest Municipal Property Tax / Electricity Bill.",
+          "For apartments or gated plots, verify Society NOC, occupancy certificate (OC), and RERA registration number.",
+          "For rentals, confirm clear clauses on lock-in period, notice period, maintenance charges, and security deposit refund timeline.",
+        ],
+      },
+      {
+        id: "account-security",
+        number: "03",
+        heading: "Keep Your Apna Ghar Account Secure",
+        summary:
+          "Keep your negotiations and personal credentials safe inside authenticated channels.",
+        points: [
+          "Never share Clerk sign-in codes, email OTPs, passwords, or Aadhaar/PAN copies with unverified callers.",
+          "Use Apna Ghar Messages (/messages) so your offers, visit confirmations, and agreements have a reliable written record.",
+        ],
+      },
+      {
+        id: "safe-visits",
+        number: "04",
+        heading: "Safe Physical Property Visits",
+        summary:
+          "Simple habits make in-person inspections comfortable for both owners and seekers.",
+        points: [
+          "Schedule visits during daytime hours and share the property address with a friend or family member.",
+          "Confirm the visit slot inside Apna Ghar Visits (/visits) so both parties have documented timing.",
+        ],
+      },
+      {
+        id: "how-to-report",
+        number: "05",
+        heading: "How to Report a Suspicious Listing",
+        summary:
+          "If something feels off, flag it immediately so our moderation team can investigate.",
+        points: [
+          "Use the Report option on any property listing page to log scams, misleading info, or duplicate posts.",
+          "Reach our Trust & Safety support desk anytime via Contact & Support (/contact) or Help Centre (/help).",
+        ],
+      },
+    ],
+    ctaPrimary: { label: "Visit Help Centre ↗", href: "/help" },
+    ctaSecondary: { label: "Explore Verified Homes", href: "/search" },
+  },
+
+  contact: {
+    slug: "contact",
+    eyebrow: "CONTACT & SUPPORT",
+    title: "We're here to help you move forward with confidence.",
+    intro:
+      "Have a question about posting a listing, managing visits, reporting a suspicious property, or recovering your account? Choose the fastest direct support channel below.",
+    updatedLabel: "Support Hours: Mon–Sat, 9 AM – 8 PM IST",
+    jurisdictionLabel: "Direct Support Desk",
+    readingTime: "2 min read",
+    canonicalPath: "/contact",
+    highlights: [
+      {
+        icon: "💬",
+        title: "In-App Messages",
+        detail: "Signed-in members can manage active owner conversations and offers directly inside /messages.",
+      },
+      {
+        icon: "🛠️",
+        title: "Live Help Centre",
+        detail: "Check real-time API operational status and instant answers to common buyer & owner questions.",
+      },
+      {
+        icon: "⚡",
+        title: "24-Hour Response SLA",
+        detail: "Safety reports, listing moderation requests, and account issues are reviewed within 1 business day.",
+      },
+    ],
+    sections: [
+      {
+        id: "direct-channels",
+        number: "01",
+        heading: "Fastest Support Channels",
+        summary:
+          "Use the dedicated self-serve and direct-messaging tools built into Apna Ghar for the quickest resolution.",
+        points: [
+          "Help Centre & Live System Status (/help): Searchable FAQs covering listings, visits, saved homes, and account recovery.",
+          "Direct Owner Messaging (/messages): Contact property owners, negotiate offers, and confirm site visits directly.",
+          "Owner Listing Dashboard (/my-listings): Publish, edit, hide, or check enquiry and visit counts on your active properties.",
+          "Account Recovery (/forgot-password): Reset your password securely via Clerk email verification code.",
+        ],
+      },
+      {
+        id: "safety-escalations",
+        number: "02",
+        heading: "Report Listing Violations & Fraud",
+        summary:
+          "Trust & Safety reports receive top priority from our moderation team.",
+        points: [
+          "Include the property URL or slug, a brief description of the issue (broker fee demand, fake photos, wrong price), and any relevant context.",
+          "All safety reports are tracked in our moderation queue and resolved with documented audit actions.",
+        ],
+        callout: {
+          label: "Need Immediate Help with a Listing?",
+          text: "Open the Help Centre (/help) to verify live service health or flag a property directly from its detail page.",
+          tone: "emerald",
+        },
+      },
+      {
+        id: "feedback-partnerships",
+        number: "03",
+        heading: "Product Feedback & City Expansion",
+        summary:
+          "Want to see more verified direct-owner inventory in your neighbourhood or suggest a new feature?",
+        points: [
+          "Apna Ghar continuously expands across Tier-1, Tier-2, and emerging Indian real-estate corridors.",
+          "Owners can list residential flats, independent houses, plots, commercial spaces, and PGs free at /list-property.",
+        ],
+      },
+    ],
+    ctaPrimary: { label: "Open Help Centre ↗", href: "/help" },
+    ctaSecondary: { label: "Post a Property Free", href: "/list-property" },
   },
 };
 
@@ -438,39 +771,10 @@ export default async function DynamicPage(props: DynamicPageProps) {
       { name: page.eyebrow, path: page.canonicalPath },
     ];
     return (
-      <div className="info-page-wrapper">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(generateBreadcrumbSchema(breadcrumbs)),
-          }}
-        />
-        <SiteHeader active="home" />
-        <main className="page-shell interior-page">
-          <nav className="breadcrumb" aria-label="Breadcrumb">
-            <a href="/">Home</a>
-            <span>/</span>
-            <span>{page.eyebrow}</span>
-          </nav>
-          <article className="info-page">
-            <p className="eyebrow">{page.eyebrow}</p>
-            <h1>{page.title}</h1>
-            <p className="info-intro">{page.intro}</p>
-            {page.sections.map((section) => (
-              <section key={section.heading}>
-                <h2>{section.heading}</h2>
-                <p>{section.body}</p>
-              </section>
-            ))}
-            <div style={{ marginTop: "2rem" }}>
-              <a className="button button-primary" href="/search">
-                Explore Available Properties ↗
-              </a>
-            </div>
-          </article>
-          <SiteFooter />
-        </main>
-      </div>
+      <TrustLegalLayout
+        page={page}
+        breadcrumbSchema={generateBreadcrumbSchema(breadcrumbs)}
+      />
     );
   }
 
